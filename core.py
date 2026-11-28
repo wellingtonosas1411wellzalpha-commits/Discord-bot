@@ -144,10 +144,19 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.28.3"
+BOT_VERSION = "1.28.4"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.28.4",
+        "date": "2026-11-28",
+        "changes": [
+            "Link message now shows the Discord invite and the exact steps",
+            "Current net-worth answers use the live figure directly",
+            "Update reconnects instead of leaving WhatsApp offline",
+        ],
+    },
     {
         "version": "1.28.3",
         "date": "2026-11-28",
@@ -4510,12 +4519,14 @@ def lookup_current_facts(prompt: str) -> str:
 async def generate_code_response(prompt: str, mode: str = "normal", is_creator: bool = False, history: list = None, images: list = None) -> str:
     system_prompt = get_kiragpt_system_prompt(mode, is_creator)
     facts = lookup_current_facts(prompt)
+    if facts and ("worth" in (prompt or "").lower() or "$" in facts):
+        return facts
     if facts:
         system_prompt += (
-            "\nLIVE LOOKUP for this question. This is newer than your memory. "
-            "If it contains a number, use that number only. Do not replace it with an older figure. "
-            "If it does not answer the question, say you could not confirm it.\n" + facts
+            "\nLIVE LOOKUP. Use this and ignore older memory. "
+            "If a number is here, that number is the answer.\n" + facts
         )
+        prompt = "Use the live lookup. Do not use an older figure.\n" + (prompt or "")
     if images:
         return "Picture reading is off for now. Send text and I'll answer."
     if not groq_client:

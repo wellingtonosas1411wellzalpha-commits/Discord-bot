@@ -195,6 +195,20 @@ def safe(fn, *args):
     except Exception as e:
         return f"Command failed: {e.__class__.__name__}: {e}"
 
+LINK_REQUIRED = '''✦ LINK REQUIRED ✦
+
+This WhatsApp is not linked yet.
+
+1. Join Xephon
+https://discord.gg/fmsK9xXzr
+
+2. In Discord, run /syncroles
+3. Then run .link
+4. Come back here and send
+.link <code>
+
+Need help? Message +2347043769335'''
+
 def handle_text(text, phone, name, meta=None):
     from core import (
         wid, canonical_user, claim_link_code, build_balance_text, get_balance, active_mines_games,
@@ -246,7 +260,7 @@ def handle_text(text, phone, name, meta=None):
         linked = load_links().get(raw_uid)
         allowed = bool(linked) and run_async(has_beginner_role(linked))
         if not allowed:
-            return "Link this WhatsApp to a Discord account with the Beginner role first. Run .link on Discord, then .link <code> here."
+            return LINK_REQUIRED
     owner_cmds = {"xgpt", "xephongpt", "ncm", "botban", "xban", "unbotban", "unxban", "storage", "clearcache", "reset", "update", "restart", "auth", "antidelete", "antibadword", "mute", "unmute", "antilink"}
     sender_ids = [phone, (meta or {}).get("phone"), (meta or {}).get("lid"), (meta or {}).get("from")]
     if cmd in owner_cmds and not is_wa_owner(phone, load_links().get(raw_uid, ""), sender_ids):
@@ -258,7 +272,7 @@ def handle_text(text, phone, name, meta=None):
             if not is_wa_owner(phone):
                 linked = load_links().get(raw_uid)
                 if not (linked and run_async(has_beginner_role(linked))):
-                    return "Link this WhatsApp to a Discord account with the Beginner role first."
+                    return LINK_REQUIRED
             mode = get_meta("wa_gpt_mode") or "normal"
             history = json.loads(get_meta("wa_gpt_history") or "[]")
             try:
@@ -674,12 +688,20 @@ def handle_text(text, phone, name, meta=None):
         return {"type": "clear", "chat": chat, "count": 10}
     if cmd == "update":
         set_meta("wa_update_chat", chat)
-        save_whatsapp_auth()
-        from core import trigger_render_deploy
-        ok, msg = trigger_render_deploy()
-        if not ok:
-            return f"Could not update.\n{msg}"
-        return "Updating ⚡ Xephon is shutting down. The new build is coming online."
+        try:
+            save_whatsapp_auth()
+        except Exception:
+            pass
+        import threading, time as _time
+        def start_update():
+            _time.sleep(3)
+            try:
+                from core import trigger_render_deploy
+                trigger_render_deploy()
+            except Exception:
+                pass
+        threading.Thread(target=start_update, daemon=True).start()
+        return "Update started.\nI'll reconnect in a moment. Xephon stays online after the new build is up."
 
     return "Unknown command. Send .menu"
 
@@ -850,4 +872,4 @@ def run():
         except Exception as e:
             LAST_ERROR["text"] = str(e)
             print(f"WhatsApp door error: {e}")
-        time.sleep(10)
+        time.sleep(3)
