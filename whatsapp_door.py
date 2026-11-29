@@ -258,10 +258,11 @@ def handle_text(text, phone, name, meta=None):
     args = parts[1:]
 
     from core import get_meta, set_meta, ncm_enabled, parse_ncm_request, is_wa_owner, has_beginner_role, load_links, clean_wa
+    ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or ""), wid(phone)]
+    ids = [item for item in dict.fromkeys(ids) if item]
     if cmd not in ("link", "ping", "image", "img", "sticker", "stick") and not is_wa_owner(phone):
-        links = load_links()
-        ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or "")]
-        linked = next((links.get(item) for item in ids if item and links.get(item)), "")
+        from core import remember_link
+        linked = remember_link(ids)
         if not linked:
             return LINK_REQUIRED
     owner_cmds = {"xgpt", "xephongpt", "ncm", "botban", "xban", "unbotban", "unxban", "storage", "clearcache", "reset", "update", "restart", "auth", "antidelete", "antibadword", "mute", "unmute", "antilink"}
@@ -273,9 +274,8 @@ def handle_text(text, phone, name, meta=None):
         words = {part.strip(".,!?").lower() for part in raw.split()}
         if get_meta("wa_gpt_on") == "on" and (words.intersection({"z", "x", "xephon"}) or (meta or {}).get("replyToBot")):
             if not is_wa_owner(phone):
-                links = load_links()
-                ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or "")]
-                if not any(item and links.get(item) for item in ids):
+                from core import remember_link
+                if not remember_link(ids):
                     return LINK_REQUIRED
             mode = get_meta("wa_gpt_mode") or "normal"
             history = json.loads(get_meta("wa_gpt_history") or "[]")
@@ -742,6 +742,20 @@ def handle_text(text, phone, name, meta=None):
         threading.Thread(target=start_update, daemon=True).start()
         return "Update started.\nI'll reconnect in a moment. Xephon stays online after the new build is up."
 
+    if cmd in ("image", "img"):
+        prompt = " ".join(args).strip()
+        if not prompt:
+            return "Usage: .image <what you want>"
+        return {"type": "imagegen", "chat": chat, "prompt": prompt}
+    if cmd in ("sticker", "stick"):
+        image_file = (meta or {}).get("imageFile") or ""
+        if image_file:
+            return {"type": "stickerfile", "chat": chat, "file": image_file}
+        prompt = " ".join(args).strip()
+        if not prompt:
+            return "Send a picture with .sticker, or .sticker <what you want>"
+        return {"type": "stickgen", "chat": chat, "prompt": prompt}
+
     return "Unknown command. Send .menu"
 
 def load_saved_auth(here):
@@ -888,7 +902,7 @@ def run():
                         if isinstance(item, dict):
                             item.setdefault("chat", data.get("chat"))
                             send_line(proc, item)
-                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit"):
+                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit", "imagegen", "stickgen", "stickerfile"):
                                 send_line(proc, {
                                     "type": "send",
                                     "chat": data.get("chat"),

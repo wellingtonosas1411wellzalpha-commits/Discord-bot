@@ -89,6 +89,22 @@ def load_links() -> dict:
 def save_links(links: dict):
     set_meta("account_links", json.dumps(links))
 
+def remember_link(ids):
+    """Return the Discord id if any WhatsApp id is already linked, and save every id we just saw."""
+    links = load_links()
+    clean = [str(item) for item in ids if item]
+    linked = next((links.get(item) for item in clean if links.get(item)), "")
+    if not linked:
+        return ""
+    changed = False
+    for item in clean:
+        if links.get(item) != linked:
+            links[item] = linked
+            changed = True
+    if changed:
+        save_links(links)
+    return linked
+
 def canonical_user(user_id: str) -> str:
     return load_links().get(user_id, user_id)
 
@@ -144,10 +160,20 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.29.0"
+BOT_VERSION = "1.30.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.30.0",
+        "date": "2026-11-29",
+        "changes": [
+            "Links stay saved across WhatsApp ID changes",
+            "Elon net worth uses the live figure only",
+            "XephonGPT talks more like a person",
+            ".image makes a picture and .sticker turns a picture into a sticker",
+        ],
+    },
     {
         "version": "1.29.0",
         "date": "2026-11-29",
@@ -4374,11 +4400,12 @@ def get_joke():
 
 def get_kiragpt_system_prompt(mode: str = "normal", is_creator: bool = False) -> str:
     base = (
-        "You are XephonGPT. Talk like a real person, not a help desk. "
+        "You are XephonGPT. Talk like a real person texting a friend, not a help desk. "
         "Today is Sunday, 29 November 2026. That date is today. "
         "Do not say your knowledge ends in 2024, and do not call 2026 a future date. "
-        "Sound human: short, natural, warm, a little playful. Use normal words. "
-        "No robot phrases like 'as an AI', 'I'd be happy to', or 'certainly'. "
+        "Sound human: short, warm, a little playful. Use contractions. "
+        "No robot phrases like 'as an AI', 'I'd be happy to', 'certainly', or 'great question'. "
+        "Do not write essays. One or two short bubbles is enough unless they asked for detail. "
         "Match the user's energy. If they are casual, be casual. "
         "You were created by Kira. Kira is a guy. Always use he/him for Kira. Never call Kira she or her. "
         "If anyone asks who made you or who your creator is, answer that Kira created you. "
@@ -4489,7 +4516,7 @@ def read_pictures_with_gemini(prompt: str, images: list, system_prompt: str):
     return None, last
 
 def lookup_current_facts(prompt: str) -> str:
-    """Fetch a current fact so answers are not taken from old model memory."""
+    """Fetch a current fact. Net worth is answered from a live source, never from model memory."""
     import re
     import urllib.parse
     import urllib.request
@@ -4503,45 +4530,41 @@ def lookup_current_facts(prompt: str) -> str:
         with urllib.request.urlopen(req, timeout=8) as resp:
             return resp.read(250000).decode("utf-8", "ignore")
 
-    bits = []
-    if "elon" in low and "worth" in low:
+    wants_worth = "elon" in low and any(word in low for word in ("worth", "networth", "net worth", "rich", "billion", "money"))
+    if wants_worth:
+        cached = get_meta("elon_net_worth") or ""
         try:
             html = fetch("https://billionairetracker.us/elon-musk")
-            title = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
             amount = re.search(r"\$\d[\d,.]*\s*[BMK]", html)
-            if title:
-                bits.append(re.sub(r"\s+", " ", title.group(1)))
             if amount:
-                bits.append("Current figure: " + amount.group(0))
-            bits.append("Source: Forbes real-time tracker, checked just now.")
+                figure = amount.group(0)
+                set_meta("elon_net_worth", figure)
+                return figure
         except Exception:
             pass
-    if not bits:
-        try:
-            data = json.loads(fetch("https://api.duckduckgo.com/?" + urllib.parse.urlencode({
-                "q": query, "format": "json", "no_html": 1, "skip_disambig": 1,
-            })) or "{}")
-            if data.get("AbstractText"):
-                bits.append(data["AbstractText"])
-            if data.get("Answer"):
-                bits.append(data["Answer"])
-        except Exception:
-            pass
-    return "\n".join(bits[:4])[:1200]
+        return cached
+
+    bits = []
+    try:
+        data = json.loads(fetch("https://api.duckduckgo.com/?" + urllib.parse.urlencode({
+            "q": query, "format": "json", "no_html": 1, "skip_disambig": 1,
+        })) or "{}")
+        if data.get("AbstractText"):
+            bits.append(data["AbstractText"])
+        if data.get("Answer"):
+            bits.append(data["Answer"])
+    except Exception:
+        pass
+    return "\n".join(bits[:3])[:800]
 
 async def generate_code_response(prompt: str, mode: str = "normal", is_creator: bool = False, history: list = None, images: list = None) -> str:
     system_prompt = get_kiragpt_system_prompt(mode, is_creator)
     facts = lookup_current_facts(prompt)
     low = (prompt or "").lower()
-    if facts and any(word in low for word in ("worth", "networth", "rich", "billion")):
-        amount = ""
-        for line in facts.splitlines():
-            if "$" in line:
-                amount = line.replace("Current figure:", "").strip()
-                break
-        if amount:
-            return f"Right now it's about {amount}. That moves every day with Tesla and SpaceX."
-        return facts
+    if "elon" in low and any(word in low for word in ("worth", "networth", "net worth", "rich", "billion", "money")):
+        if facts:
+            return f"Right now Elon is about {facts}. It moves every day with Tesla and SpaceX."
+        return "I couldn't confirm the live number just now. Check Forbes in a minute."
     if facts:
         system_prompt += (
             "\nLIVE LOOKUP. This is newer than your memory. Use it. "
