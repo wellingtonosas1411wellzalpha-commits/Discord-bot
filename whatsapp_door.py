@@ -211,24 +211,80 @@ https://discord.gg/fmsK9xXzr
 
 Need help? Message +2347043769335'''
 
+COMMAND_REACTIONS = {
+    "8ball": "🎱",
+    "achievements": "🥳",
+    "activity": "🤠",
+    "afk": "😴",
+    "auth": "👮",
+    "bal": "🏦",
+    "bans": "🚫",
+    "beg": "🙏",
+    "botban": "📵",
+    "botunban": "📱",
+    "cds": "⏰",
+    "cf": "🪙",
+    "checkall": "✅",
+    "clear": "🧹",
+    "clearcache": "🧹",
+    "daily": "🌞",
+    "delete": "✖️",
+    "deposit": "🏦",
+    "dig": "🪏",
+    "divorce": "🚪",
+    "donate": "💸",
+    "fish": "🎣",
+    "image": "🖼️",
+    "img": "🖼️",
+    "inventory": "👜",
+    "jobs": "👷",
+    "joke": "😜",
+    "lb": "📈",
+    "link": "🔗",
+    "loan": "🙇",
+    "market": "💹",
+    "marry": "💍",
+    "marryaccept": "💍",
+    "mute": "🔕",
+    "myjob": "👷",
+    "ncm": "📶",
+    "partner": "👫",
+    "payloan": "💳",
+    "pet": "🐹",
+    "ping": "🏓",
+    "poll": "💈",
+    "profile": "🪧",
+    "purge": "❌",
+    "rank": "🎚️",
+    "ranklb": "🎚️",
+    "repo": "🌐",
+    "reset": "🔃",
+    "restart": "🔄",
+    "rob": "🥷",
+    "roll": "🎲",
+    "roulette": "🎰",
+    "setjob": "👷",
+    "shop": "🏪",
+    "slot": "🎰",
+    "storage": "🛰️",
+    "treasury": "🪙",
+    "unmute": "🔊",
+    "update": "↗️",
+    "updateinfo": "💬",
+    "versions": "↘️",
+    "withdraw": "💱",
+    "work": "👷",
+    "xban": "‼️",
+    "xunban": "🆓",
+}
+RANDOM_REACTIONS = ["😂", "🔥", "👍", "❤️", "😮", "🎉", "💯", "✨", "😎", "🙌"]
+
 def pick_reply_sticker(command, reply):
-    text = f"{command} {reply}".lower()
-    rules = [
-        (("win", "won", "jackpot", "profit"), "🎉"),
-        (("lose", "lost", "bust", "mine"), "💥"),
-        (("bal", "wallet", "bank", "money", "daily"), "💰"),
-        (("error", "failed", "invalid", "usage"), "⚠️"),
-        (("image", "sticker", "picture"), "🖼️"),
-        (("love", "marry", "partner"), "❤️"),
-        (("joke", "haha", "lol"), "😂"),
-        (("work", "job", "fish", "dig"), "🛠️"),
-        (("menu", "help"), "📖"),
-        (("hi", "hey", "hello"), "👋"),
-    ]
-    for words, emoji in rules:
-        if any(word in text for word in words):
-            return emoji
-    return "✅"
+    import random
+    name = (command or "").lstrip("./").split()[0].lower()
+    if name in {"antibadword", "antidelete", "antilink", "buy", "buylisting", "buypet", "cancellisting", "collectpet", "feedpet", "react", "sell", "sticker", "stick", "use"}:
+        return random.choice(RANDOM_REACTIONS)
+    return COMMAND_REACTIONS.get(name, "👍")
 
 def handle_text(text, phone, name, meta=None):
     from core import (
@@ -924,7 +980,7 @@ def run():
                     if raw_text.startswith(".") or raw_text.startswith("/"):
                         emoji = pick_reply_sticker(raw_text, reply_text)
                         send_line(proc, {
-                            "type": "replysticker",
+                            "type": "react",
                             "chat": data.get("chat"),
                             "emoji": emoji,
                             "msgId": data.get("msgId"),

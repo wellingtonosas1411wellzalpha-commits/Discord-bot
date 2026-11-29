@@ -160,10 +160,17 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.31.0"
+BOT_VERSION = "1.32.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.32.0",
+        "date": "2026-11-29",
+        "changes": [
+            "Commands now get an emoji reaction instead of a sticker",
+        ],
+    },
     {
         "version": "1.31.0",
         "date": "2026-11-29",
