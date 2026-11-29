@@ -248,7 +248,33 @@ async function start() {
         }
       }
       if (data.type === "react" && data.chat && data.msgId && sock) {
-        await sock.sendMessage(data.chat, { react: { text: data.emoji || "👍", key: { remoteJid: data.chat, id: data.msgId, participant: data.participant || undefined } } })
+        try {
+          await sock.sendMessage(data.chat, { react: { text: data.emoji || "👍", key: { remoteJid: data.chat, id: data.msgId, participant: data.participant || undefined } } })
+        } catch (e) {}
+      }
+      if (data.type === "replysticker" && data.chat && data.emoji && sock) {
+        try {
+          const https = require("https")
+          const cp = require("child_process")
+          const code = [...data.emoji][0].codePointAt(0).toString(16)
+          const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${code}.png`
+          const png = `./react_${Date.now()}.png`
+          const webp = png.replace(".png", ".webp")
+          await new Promise((resolve, reject) => {
+            https.get(url, (res) => {
+              const chunks = []
+              res.on("data", (c) => chunks.push(c))
+              res.on("end", () => { fs.writeFileSync(png, Buffer.concat(chunks)); resolve() })
+            }).on("error", reject)
+          })
+          cp.execFileSync("ffmpeg", ["-y", "-i", png, "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000", "-vcodec", "libwebp", webp])
+          const sent = await sock.sendMessage(data.chat, { sticker: fs.readFileSync(webp) }, data.msgId ? {
+            quoted: { key: { remoteJid: data.chat, id: data.msgId, fromMe: false, participant: data.participant || undefined }, message: { conversation: "" } },
+          } : undefined)
+          rememberSent(sent)
+        } catch (e) {
+          out({ type: "error", error: "reply sticker failed: " + String(e.message || e) })
+        }
       }
       if (data.type === "poll" && data.chat && sock) {
         await sock.sendMessage(data.chat, { poll: { name: data.question || "Poll", values: data.options || [], selectableCount: 1 } })

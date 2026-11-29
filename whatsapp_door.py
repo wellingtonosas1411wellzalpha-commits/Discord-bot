@@ -211,6 +211,25 @@ https://discord.gg/fmsK9xXzr
 
 Need help? Message +2347043769335'''
 
+def pick_reply_sticker(command, reply):
+    text = f"{command} {reply}".lower()
+    rules = [
+        (("win", "won", "jackpot", "profit"), "🎉"),
+        (("lose", "lost", "bust", "mine"), "💥"),
+        (("bal", "wallet", "bank", "money", "daily"), "💰"),
+        (("error", "failed", "invalid", "usage"), "⚠️"),
+        (("image", "sticker", "picture"), "🖼️"),
+        (("love", "marry", "partner"), "❤️"),
+        (("joke", "haha", "lol"), "😂"),
+        (("work", "job", "fish", "dig"), "🛠️"),
+        (("menu", "help"), "📖"),
+        (("hi", "hey", "hello"), "👋"),
+    ]
+    for words, emoji in rules:
+        if any(word in text for word in words):
+            return emoji
+    return "✅"
+
 def handle_text(text, phone, name, meta=None):
     from core import (
         wid, canonical_user, claim_link_code, build_balance_text, get_balance, active_mines_games,
@@ -898,6 +917,19 @@ def run():
                     except Exception as e:
                         reply = f"Command failed: {e.__class__.__name__}: {e}"
                     replies = reply if isinstance(reply, list) else [reply]
+                    reply_text = " ".join(
+                        item if isinstance(item, str) else str(item.get("text") or "")
+                        for item in replies
+                    )
+                    if raw_text.startswith(".") or raw_text.startswith("/"):
+                        emoji = pick_reply_sticker(raw_text, reply_text)
+                        send_line(proc, {
+                            "type": "replysticker",
+                            "chat": data.get("chat"),
+                            "emoji": emoji,
+                            "msgId": data.get("msgId"),
+                            "participant": data.get("participant"),
+                        })
                     for item in replies:
                         if isinstance(item, dict):
                             item.setdefault("chat", data.get("chat"))

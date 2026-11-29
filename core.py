@@ -160,10 +160,18 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.30.1"
+BOT_VERSION = "1.31.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.31.0",
+        "date": "2026-11-29",
+        "changes": [
+            "Every . command gets a sticker that matches the reply",
+            "Stopped forcing a net-worth number",
+        ],
+    },
     {
         "version": "1.30.1",
         "date": "2026-11-29",
@@ -4567,11 +4575,6 @@ def lookup_current_facts(prompt: str) -> str:
 async def generate_code_response(prompt: str, mode: str = "normal", is_creator: bool = False, history: list = None, images: list = None) -> str:
     system_prompt = get_kiragpt_system_prompt(mode, is_creator)
     facts = lookup_current_facts(prompt)
-    low = (prompt or "").lower()
-    if "elon" in low and any(word in low for word in ("worth", "networth", "net worth", "rich", "billion", "money")):
-        if facts:
-            return f"Right now Elon is about {facts}. It moves every day with Tesla and SpaceX."
-        return "I couldn't confirm the live number just now. Check Forbes in a minute."
     if facts:
         system_prompt += (
             "\nLIVE LOOKUP. This is newer than your memory. Use it. "
