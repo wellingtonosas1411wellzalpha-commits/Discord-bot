@@ -256,6 +256,11 @@ async function start() {
         const sent = await sock.sendMessage(data.chat, { image: buf, caption: data.text || "" })
         rememberSent(sent)
       }
+      if (data.type === "sticker" && data.chat && sock) {
+        const buf = fs.readFileSync(data.file)
+        const sent = await sock.sendMessage(data.chat, { sticker: buf })
+        rememberSent(sent)
+      }
       if (data.type === "purge" && data.chat && sock) {
         const list = (recentByChat.get(data.chat) || []).slice(-(data.count || 10))
         for (const key of list) {

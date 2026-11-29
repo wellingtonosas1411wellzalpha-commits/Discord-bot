@@ -144,10 +144,20 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.28.4"
+BOT_VERSION = "1.29.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.29.0",
+        "date": "2026-11-29",
+        "changes": [
+            "Live net-worth answers use the fetched figure, not old memory",
+            "XephonGPT talks more like a person",
+            "WhatsApp links stay saved instead of asking to link again",
+            ".image and .sticker can send pictures",
+        ],
+    },
     {
         "version": "1.28.4",
         "date": "2026-11-28",
@@ -4364,9 +4374,12 @@ def get_joke():
 
 def get_kiragpt_system_prompt(mode: str = "normal", is_creator: bool = False) -> str:
     base = (
-        "You are XephonGPT, a coding assistant built into the Xephon Discord bot. "
-        "Today is Saturday, 28 November 2026. That date is the present, not the future. "
+        "You are XephonGPT. Talk like a real person, not a help desk. "
+        "Today is Sunday, 29 November 2026. That date is today. "
         "Do not say your knowledge ends in 2024, and do not call 2026 a future date. "
+        "Sound human: short, natural, warm, a little playful. Use normal words. "
+        "No robot phrases like 'as an AI', 'I'd be happy to', or 'certainly'. "
+        "Match the user's energy. If they are casual, be casual. "
         "You were created by Kira. Kira is a guy. Always use he/him for Kira. Never call Kira she or her. "
         "If anyone asks who made you or who your creator is, answer that Kira created you. "
         "Never mention Meta, Llama, or any other company/model name. "
@@ -4519,14 +4532,22 @@ def lookup_current_facts(prompt: str) -> str:
 async def generate_code_response(prompt: str, mode: str = "normal", is_creator: bool = False, history: list = None, images: list = None) -> str:
     system_prompt = get_kiragpt_system_prompt(mode, is_creator)
     facts = lookup_current_facts(prompt)
-    if facts and ("worth" in (prompt or "").lower() or "$" in facts):
+    low = (prompt or "").lower()
+    if facts and any(word in low for word in ("worth", "networth", "rich", "billion")):
+        amount = ""
+        for line in facts.splitlines():
+            if "$" in line:
+                amount = line.replace("Current figure:", "").strip()
+                break
+        if amount:
+            return f"Right now it's about {amount}. That moves every day with Tesla and SpaceX."
         return facts
     if facts:
         system_prompt += (
-            "\nLIVE LOOKUP. Use this and ignore older memory. "
+            "\nLIVE LOOKUP. This is newer than your memory. Use it. "
             "If a number is here, that number is the answer.\n" + facts
         )
-        prompt = "Use the live lookup. Do not use an older figure.\n" + (prompt or "")
+        prompt = "Answer like a person. Use the live lookup if it has the number.\n" + (prompt or "")
     if images:
         return "Picture reading is off for now. Send text and I'll answer."
     if not groq_client:

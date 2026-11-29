@@ -129,6 +129,8 @@ def menu_text():
 
 ╭〔 🛠️ UTILITY 〕╮
 ┃ ➤ .link <code>
+┃ ➤ .image <prompt>
+┃ ➤ .sticker <prompt>
 ┃ ➤ .afk [reason]
 ┃ ➤ .delete
 ┃ ➤ .react <emoji>
@@ -256,10 +258,11 @@ def handle_text(text, phone, name, meta=None):
     args = parts[1:]
 
     from core import get_meta, set_meta, ncm_enabled, parse_ncm_request, is_wa_owner, has_beginner_role, load_links, clean_wa
-    if cmd not in ("link", "ping") and not is_wa_owner(phone):
-        linked = load_links().get(raw_uid)
-        allowed = bool(linked) and run_async(has_beginner_role(linked))
-        if not allowed:
+    if cmd not in ("link", "ping", "image", "img", "sticker", "stick") and not is_wa_owner(phone):
+        links = load_links()
+        ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or "")]
+        linked = next((links.get(item) for item in ids if item and links.get(item)), "")
+        if not linked:
             return LINK_REQUIRED
     owner_cmds = {"xgpt", "xephongpt", "ncm", "botban", "xban", "unbotban", "unxban", "storage", "clearcache", "reset", "update", "restart", "auth", "antidelete", "antibadword", "mute", "unmute", "antilink"}
     sender_ids = [phone, (meta or {}).get("phone"), (meta or {}).get("lid"), (meta or {}).get("from")]
@@ -270,8 +273,9 @@ def handle_text(text, phone, name, meta=None):
         words = {part.strip(".,!?").lower() for part in raw.split()}
         if get_meta("wa_gpt_on") == "on" and (words.intersection({"z", "x", "xephon"}) or (meta or {}).get("replyToBot")):
             if not is_wa_owner(phone):
-                linked = load_links().get(raw_uid)
-                if not (linked and run_async(has_beginner_role(linked))):
+                links = load_links()
+                ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or "")]
+                if not any(item and links.get(item) for item in ids):
                     return LINK_REQUIRED
             mode = get_meta("wa_gpt_mode") or "normal"
             history = json.loads(get_meta("wa_gpt_history") or "[]")
@@ -323,10 +327,45 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "link":
         if not args:
             return f"Your WhatsApp number: {phone}\nOn Discord, run .link\nThen send .link <code> here."
-        linked = claim_link_code(args[0], raw_uid)
-        return "Linked. Discord and WhatsApp now share money and stats." if linked else "That code is not valid. Run .link on Discord first."
+        ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or "")]
+        ids = [item for item in ids if item]
+        linked = claim_link_code(args[0], ids[0]) if ids else None
+        if linked:
+            from core import load_links, save_links
+            links = load_links()
+            for item in ids:
+                links[item] = linked
+            save_links(links)
+        return "Linked. This WhatsApp is saved. You won't have to link again." if linked else "That code is not valid. Run .link on Discord first."
     if cmd == "ping":
         return "Pong"
+    if cmd in ("image", "img", "sticker", "stick"):
+        if not args:
+            return "Usage: .image <what you want> or .sticker <what you want>"
+        import urllib.parse, urllib.request
+        prompt = " ".join(args)
+        url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "XephonBot"})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = resp.read()
+            folder = Path("/tmp/xephon-media")
+            folder.mkdir(exist_ok=True)
+            kind = "sticker" if cmd in ("sticker", "stick") else "image"
+            path = folder / f"{kind}-{abs(hash(prompt)) % 100000}.png"
+            path.write_bytes(data)
+            if kind == "sticker":
+                webp = path.with_suffix(".webp")
+                try:
+                    import shutil, subprocess
+                    if shutil.which("ffmpeg"):
+                        subprocess.run(["ffmpeg", "-y", "-i", str(path), "-vf", "scale=512:512:force_original_aspect_ratio=decrease", str(webp)], check=True, capture_output=True)
+                        path = webp
+                except Exception:
+                    kind = "image"
+            return {"type": kind, "chat": chat, "file": str(path), "text": prompt[:80]}
+        except Exception as e:
+            return f"Couldn't make that {cmd}: {e.__class__.__name__}"
     if cmd in ("xgpt", "xephongpt"):
         if args and args[0].lower() == "on":
             set_meta("wa_gpt_on", "on")
@@ -849,7 +888,7 @@ def run():
                         if isinstance(item, dict):
                             item.setdefault("chat", data.get("chat"))
                             send_line(proc, item)
-                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "clear", "purge", "edit"):
+                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit"):
                                 send_line(proc, {
                                     "type": "send",
                                     "chat": data.get("chat"),
