@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason, downloadMediaMessage } = require("@whiskeysockets/baileys")
+const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason } = require("@whiskeysockets/baileys")
 const pino = require("pino")
 const readline = require("readline")
 const fs = require("fs")
@@ -135,17 +135,9 @@ async function openSocket() {
           : (String(jid).endsWith("@s.whatsapp.net") ? id : (phoneCache.get(jid) || ""))
         mentions.push({ id, phone: mentionPhone, jid, name: "" })
       }
-      let imageFile = ""
-      if (content.imageMessage) {
-        try {
-          const buf = await downloadMediaMessage(msg, "buffer", {}, { logger: pino({ level: "silent" }), reuploadRequest: sock.updateMediaMessage })
-          imageFile = `./wa_media_${Date.now()}.jpg`
-          fs.writeFileSync(imageFile, buf)
-        } catch (e) {}
-      }
       out({
         type: "message",
-        imageFile,
+        imageFile: "",
         from: idOf(participant || msg.key.remoteJid),
         phone,
         lid: String(participant).endsWith("@lid") ? idOf(participant) : "",
@@ -272,6 +264,7 @@ async function start() {
         rememberSent(sent)
       }
       if ((data.type === "imagegen" || data.type === "stickgen") && data.chat && data.prompt && sock) {
+        try {
         const https = require("https")
         const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(data.prompt) + "?width=768&height=768&nologo=true"
         const file = `./gen_${Date.now()}.jpg`
@@ -300,12 +293,20 @@ async function start() {
           const sent = await sock.sendMessage(data.chat, { image: fs.readFileSync(file), caption: data.prompt })
           rememberSent(sent)
         }
+        } catch (e) {
+          out({ type: "error", error: "image failed: " + String(e.message || e) })
+          try { await sock.sendMessage(data.chat, { text: "Couldn't make that image." }) } catch (err) {}
+        }
       }
       if (data.type === "stickerfile" && data.chat && data.file && sock) {
-        const webp = data.file.replace(/\.[^.]+$/, "") + ".webp"
-        require("child_process").execFileSync("ffmpeg", ["-y", "-i", data.file, "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000", "-vcodec", "libwebp", webp])
-        const sent = await sock.sendMessage(data.chat, { sticker: fs.readFileSync(webp) })
-        rememberSent(sent)
+        try {
+          const webp = data.file.replace(/\.[^.]+$/, "") + ".webp"
+          require("child_process").execFileSync("ffmpeg", ["-y", "-i", data.file, "-vf", "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000", "-vcodec", "libwebp", webp])
+          const sent = await sock.sendMessage(data.chat, { sticker: fs.readFileSync(webp) })
+          rememberSent(sent)
+        } catch (e) {
+          try { await sock.sendMessage(data.chat, { text: "Couldn't turn that into a sticker." }) } catch (err) {}
+        }
       }
       if (data.type === "purge" && data.chat && sock) {
         const list = (recentByChat.get(data.chat) || []).slice(-(data.count || 10))
