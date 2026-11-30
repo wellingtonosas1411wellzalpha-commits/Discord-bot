@@ -279,6 +279,15 @@ async function start() {
       if (data.type === "poll" && data.chat && sock) {
         await sock.sendMessage(data.chat, { poll: { name: data.question || "Poll", values: data.options || [], selectableCount: 1 } })
       }
+      if (data.type === "getpp" && data.chat && data.target && sock) {
+        try {
+          const url = await sock.profilePictureUrl(data.target, "image")
+          const sent = await sock.sendMessage(data.chat, { image: { url }, caption: "Profile picture" })
+          rememberSent(sent)
+        } catch (e) {
+          try { await sock.sendMessage(data.chat, { text: "No profile picture." }) } catch (err) {}
+        }
+      }
       if (data.type === "image" && data.chat && sock) {
         const buf = fs.readFileSync(data.file)
         const sent = await sock.sendMessage(data.chat, { image: buf, caption: data.text || "" })

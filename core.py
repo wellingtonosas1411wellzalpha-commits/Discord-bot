@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import re
 import json
@@ -160,10 +161,20 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.32.0"
+BOT_VERSION = "1.33.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.0",
+        "date": "2026-11-30",
+        "changes": [
+            "Asking how to create a bot prints the setup guide",
+            "Economy commands are blocked in DMs",
+            "XephonGPT replies in WhatsApp DMs when it is on",
+            ".getpp shows a WhatsApp profile picture",
+        ],
+    },
     {
         "version": "1.32.0",
         "date": "2026-11-29",
@@ -1306,6 +1317,10 @@ class AuthCheckedTree(app_commands.CommandTree):
         if interaction.command and interaction.command.name == "auth":
             return True
         if interaction.guild is None:
+            if interaction.command and interaction.command.name in ECONOMY_COMMANDS:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("Economy commands don't work in DMs.", ephemeral=True)
+                return False
             return True
         if await interaction.client.is_owner(interaction.user):
             return True
@@ -1388,6 +1403,13 @@ bot = commands.Bot(
     help_command=None,
 )
 
+ECONOMY_COMMANDS = {
+    "bal", "daily", "work", "beg", "fish", "dig", "rob", "donate", "deposit", "withdraw",
+    "loan", "payloan", "lb", "shop", "buy", "use", "inventory", "jobs", "setjob", "myjob",
+    "treasury", "slot", "cf", "roll", "roulette", "blackjack", "mines", "pet", "buypet",
+    "feedpet", "collectpet", "market", "sell", "buylisting", "cancellisting",
+}
+
 @bot.check
 async def global_auth_check(ctx: commands.Context) -> bool:
     if bot_restarting:
@@ -1400,6 +1422,9 @@ async def global_auth_check(ctx: commands.Context) -> bool:
     if ctx.command and ctx.command.name == "auth":
         return True
     if ctx.guild is None:
+        if ctx.command and ctx.command.name in ECONOMY_COMMANDS:
+            await ctx.send("Economy commands don't work in DMs.")
+            return False
         return True
     if await bot.is_owner(ctx.author):
         return True
@@ -4580,6 +4605,12 @@ def lookup_current_facts(prompt: str) -> str:
     return "\n".join(bits[:3])[:800]
 
 async def generate_code_response(prompt: str, mode: str = "normal", is_creator: bool = False, history: list = None, images: list = None) -> str:
+    low_prompt = (prompt or "").lower()
+    if any(bit in low_prompt for bit in ("create a bot", "make a bot", "bot like you", "bot like xephon", "bot like this")):
+        try:
+            return Path("bot_guide.txt").read_text()
+        except Exception:
+            pass
     system_prompt = get_kiragpt_system_prompt(mode, is_creator)
     facts = lookup_current_facts(prompt)
     if facts:

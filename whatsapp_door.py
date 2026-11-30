@@ -331,6 +331,13 @@ def handle_text(text, phone, name, meta=None):
         return "Send .menu"
     cmd = parts[0].lower().lstrip("./")
     args = parts[1:]
+    if not (meta or {}).get("isGroup") and cmd in {
+        "bal", "daily", "work", "beg", "fish", "dig", "rob", "donate", "deposit", "withdraw",
+        "loan", "payloan", "lb", "shop", "buy", "use", "inventory", "jobs", "setjob", "myjob",
+        "treasury", "slot", "cf", "roll", "roulette", "blackjack", "mines", "pet", "buypet",
+        "feedpet", "collectpet", "market", "sell", "buylisting", "cancellisting",
+    }:
+        return "Economy commands don't work in DMs."
 
     from core import get_meta, set_meta, ncm_enabled, parse_ncm_request, is_wa_owner, has_beginner_role, load_links, clean_wa
     ids = [raw_uid, wid((meta or {}).get("phone") or ""), wid((meta or {}).get("lid") or ""), wid((meta or {}).get("from") or ""), wid(phone)]
@@ -347,7 +354,8 @@ def handle_text(text, phone, name, meta=None):
         return f"Owner only. Your WhatsApp ID is {shown}. On Discord, run .waowner {shown}"
     if not raw.startswith(".") and not raw.startswith("/"):
         words = {part.strip(".,!?").lower() for part in raw.split()}
-        if get_meta("wa_gpt_on") == "on" and (words.intersection({"z", "x", "xephon"}) or (meta or {}).get("replyToBot")):
+        dm_gpt = (not (meta or {}).get("isGroup")) and get_meta("wa_gpt_on") == "on"
+        if get_meta("wa_gpt_on") == "on" and (dm_gpt or words.intersection({"z", "x", "xephon"}) or (meta or {}).get("replyToBot")):
             if not is_wa_owner(phone):
                 from core import remember_link
                 if not remember_link(ids):
@@ -817,6 +825,17 @@ def handle_text(text, phone, name, meta=None):
         threading.Thread(target=start_update, daemon=True).start()
         return "Update started.\nI'll reconnect in a moment. Xephon stays online after the new build is up."
 
+    if cmd == "getpp":
+        mentions = (meta or {}).get("mentions") or []
+        target = ""
+        if mentions and isinstance(mentions[0], dict):
+            target = mentions[0].get("jid") or ""
+        if not target:
+            target = (meta or {}).get("participant") or ""
+        if not target:
+            return "Couldn't find that profile."
+        return {"type": "getpp", "chat": chat, "target": target, "text": "Profile picture"}
+
     if cmd in ("image", "img"):
         prompt = " ".join(args).strip()
         if not prompt:
@@ -961,7 +980,8 @@ def run():
                         if not is_command:
                             uid = canonical_user(wid(data.get("from", "")))
                             words = {part.strip(".,!?").lower() for part in raw_text.split()}
-                            gpt_open = get_meta("wa_gpt_on") == "on" and bool(words.intersection({"z", "x", "xephon"}) or data.get("replyToBot"))
+                            dm_gpt = (not data.get("isGroup")) and get_meta("wa_gpt_on") == "on"
+                            gpt_open = dm_gpt or (get_meta("wa_gpt_on") == "on" and bool(words.intersection({"z", "x", "xephon"}) or data.get("replyToBot")))
                             if not gpt_open and not ncm_enabled.get(uid):
                                 continue
                         reply = handle_text(
@@ -990,7 +1010,7 @@ def run():
                         if isinstance(item, dict):
                             item.setdefault("chat", data.get("chat"))
                             send_line(proc, item)
-                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit", "imagegen", "stickgen", "stickerfile"):
+                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit", "imagegen", "stickgen", "stickerfile", "getpp"):
                                 send_line(proc, {
                                     "type": "send",
                                     "chat": data.get("chat"),

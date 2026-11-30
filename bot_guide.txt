@@ -1,0 +1,300 @@
+HOW TO CREATE A DISCORD BOT FROM ZERO
+By Kira / Xephon
+
+This takes you from nothing to a bot that stays online.
+Do it in order. Do not skip steps.
+
+━━━━━━━━━━━━━━━━━━━━
+1. CREATE A GITHUB ACCOUNT
+━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://github.com
+2. Click Sign up
+3. Enter your email, a password, and a username
+4. Verify your email
+5. You now have a GitHub account
+
+GitHub is where your bot code will live.
+Render will pull the code from here later.
+
+━━━━━━━━━━━━━━━━━━━━
+2. CREATE A DISCORD APPLICATION
+━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://discord.com/developers/applications
+2. Log in with Discord
+3. Click New Application
+4. Name it whatever you want
+5. Open the Bot tab
+6. Click Reset Token
+7. Copy the token and save it somewhere private
+   NEVER share this token. Anyone with it controls your bot.
+8. Turn ON:
+   - Message Content Intent
+   - Server Members Intent
+9. Go to OAuth2 → URL Generator
+10. Tick:
+    - bot
+    - applications.commands
+11. Under Bot Permissions, tick Administrator
+12. Copy the generated link at the bottom
+13. Open that link and add the bot to a test server
+
+━━━━━━━━━━━━━━━━━━━━
+3. INSTALL PYTHON
+━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://www.python.org/downloads
+2. Download Python 3.11 or newer
+3. During install, tick "Add Python to PATH"
+4. Finish the install
+
+Open a terminal / command prompt and type:
+
+python --version
+
+If it shows a version, you are good.
+
+━━━━━━━━━━━━━━━━━━━━
+4. MAKE THE PROJECT FOLDER
+━━━━━━━━━━━━━━━━━━━━
+
+Create a folder on your computer called my-bot.
+Inside it, create these files:
+
+bot.py
+.env
+requirements.txt
+README.md
+
+━━━━━━━━━━━━━━━━━━━━
+5. requirements.txt
+━━━━━━━━━━━━━━━━━━━━
+
+Put this in requirements.txt:
+
+discord.py>=2.4.0
+python-dotenv>=1.0.0
+
+━━━━━━━━━━━━━━━━━━━━
+6. .env
+━━━━━━━━━━━━━━━━━━━━
+
+Put this in .env:
+
+DISCORD_TOKEN=paste_your_token_here
+
+Replace paste_your_token_here with the token from step 2.
+Do not put quotes around it.
+
+━━━━━━━━━━━━━━━━━━━━
+7. bot.py
+━━━━━━━━━━━━━━━━━━━━
+
+Put this in bot.py:
+
+import os
+import discord
+from discord.ext import commands
+from dotenv import load_dotenv
+
+load_dotenv()
+
+intents = discord.Intents.all()
+bot = commands.Bot(command_prefix=".", intents=intents)
+
+@bot.event
+async def on_ready():
+    print(f"Online as {bot.user}")
+
+@bot.command()
+async def ping(ctx):
+    await ctx.send("Pong")
+
+@bot.command()
+async def hello(ctx):
+    await ctx.send(f"Hey {ctx.author.mention}")
+
+bot.run(os.getenv("DISCORD_TOKEN"))
+
+━━━━━━━━━━━━━━━━━━━━
+8. INSTALL AND RUN IT
+━━━━━━━━━━━━━━━━━━━━
+
+Open a terminal in the my-bot folder.
+
+Run:
+
+pip install -r requirements.txt
+python bot.py
+
+If it says "Online as YourBot", it worked.
+Go to your Discord server and type:
+
+.ping
+
+It should reply Pong.
+Then type:
+
+.hello
+
+If both work, the bot is alive.
+
+━━━━━━━━━━━━━━━━━━━━
+9. ADD A SIMPLE ECONOMY
+━━━━━━━━━━━━━━━━━━━━
+
+Replace bot.py with this once ping works:
+
+import os
+import discord
+from discord.ext import commands
+from dotenv import load_dotenv
+
+load_dotenv()
+
+intents = discord.Intents.all()
+bot = commands.Bot(command_prefix=".", intents=intents)
+balances = {}
+
+def get_bal(user_id):
+    return balances.get(user_id, 50000)
+
+@bot.event
+async def on_ready():
+    print(f"Online as {bot.user}")
+
+@bot.command()
+async def ping(ctx):
+    await ctx.send("Pong")
+
+@bot.command()
+async def bal(ctx):
+    money = get_bal(ctx.author.id)
+    await ctx.send(f"You have {money:,}")
+
+@bot.command()
+async def daily(ctx):
+    balances[ctx.author.id] = get_bal(ctx.author.id) + 10000
+    await ctx.send("You claimed 10,000")
+
+bot.run(os.getenv("DISCORD_TOKEN"))
+
+Now test:
+.bal
+.daily
+.bal
+
+The number should go up.
+This data resets when the bot restarts.
+That is normal for now.
+
+━━━━━━━━━━━━━━━━━━━━
+10. PUT THE CODE ON GITHUB
+━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://github.com
+2. Click the + at the top right
+3. Click New repository
+4. Name it my-bot
+5. Set it to Private
+6. Click Create repository
+7. On your computer, in the my-bot folder, run:
+
+git init
+git add bot.py requirements.txt README.md
+git commit -m "first bot"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/my-bot.git
+git push -u origin main
+
+Replace YOUR_USERNAME with your GitHub username.
+Do NOT upload the .env file.
+The token must stay private.
+
+If git is not installed, download it from https://git-scm.com
+
+━━━━━━━━━━━━━━━━━━━━
+11. HOST IT ON RENDER SO IT STAYS ONLINE
+━━━━━━━━━━━━━━━━━━━━
+
+Right now the bot only works while your computer is on.
+Render keeps it online.
+
+1. Go to https://render.com
+2. Sign up with GitHub
+3. Click New → Web Service
+4. Connect your my-bot repository
+5. Settings:
+   - Runtime: Python
+   - Build command: pip install -r requirements.txt
+   - Start command: python bot.py
+6. Open Environment
+7. Add:
+   Key: DISCORD_TOKEN
+   Value: your token
+8. Click Create Web Service
+9. Wait until it says Live
+
+Then test .ping in Discord again.
+You can close your computer. The bot stays online.
+
+━━━━━━━━━━━━━━━━━━━━
+12. HOW A BIGGER BOT IS BUILT
+━━━━━━━━━━━━━━━━━━━━
+
+Once the small bot works, grow it like this:
+
+bot.py
+  starts the bot and loads commands
+
+core.py
+  shared functions like money, database, helpers
+
+commands/
+  ping.py
+  bal.py
+  daily.py
+  work.py
+
+Each command gets its own file.
+That is how a big bot stays clean.
+
+Add features one at a time:
+1. .ping
+2. .bal
+3. .daily
+4. .work
+5. save money so it does not reset
+6. shop
+7. gambling
+8. levels
+9. slash commands
+
+Do not try to build everything in one day.
+
+━━━━━━━━━━━━━━━━━━━━
+13. RULES SO YOU DO NOT BREAK IT
+━━━━━━━━━━━━━━━━━━━━
+
+- Never share your bot token
+- Never put the token in GitHub
+- If the token leaks, reset it in the Developer Portal
+- Test every new command before adding the next one
+- If it crashes, read the error. The last line usually says why.
+- One change at a time
+
+━━━━━━━━━━━━━━━━━━━━
+14. WHEN YOU ARE STUCK
+━━━━━━━━━━━━━━━━━━━━
+
+Send:
+- what you were trying to do
+- the full error text
+- the file you changed
+
+Do not say "it does not work" with no error.
+The error is the map.
+
+Start with step 1.
+Do not jump to hosting until .ping works on your computer.
