@@ -183,7 +183,7 @@ async function openSocket() {
 async function freshPairSocket() {
   pairing = true
   try { sock?.end?.() } catch (e) {}
-  await sleep(500)
+  await sleep(200)
   fs.rmSync("./wa_auth", { recursive: true, force: true })
   fs.mkdirSync("./wa_auth", { recursive: true })
   return await openSocket()
@@ -191,10 +191,10 @@ async function freshPairSocket() {
 
 async function makeCode(phone) {
   const current = await freshPairSocket()
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WhatsApp did not connect for pairing")), 25000)
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 1200)
     const onUpdate = (update) => {
-      if (update.connection === "open" || update.qr || update.receivedPendingNotifications) {
+      if (update.connection === "connecting" || update.qr) {
         clearTimeout(timer)
         current.ev.off("connection.update", onUpdate)
         resolve()
@@ -202,7 +202,6 @@ async function makeCode(phone) {
     }
     current.ev.on("connection.update", onUpdate)
   })
-  await sleep(500)
   const raw = await current.requestPairingCode(phone)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
@@ -383,14 +382,12 @@ async function start() {
         const phone = String(data.phone).replace(/\D/g, "")
         let clean = ""
         let lastError = null
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          try {
-            clean = await makeCode(phone)
-            break
-          } catch (e) {
-            lastError = e
-            await sleep(2000)
-          }
+        try {
+          clean = await makeCode(phone)
+        } catch (e) {
+          lastError = e
+          await sleep(800)
+          clean = await makeCode(phone)
         }
         pairing = false
         if (!clean) throw lastError || new Error("Connection Closed")
