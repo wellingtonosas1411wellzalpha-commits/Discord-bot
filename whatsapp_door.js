@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason } = require("@whiskeysockets/baileys")
+const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason, fetchLatestBaileysVersion } = require("@whiskeysockets/baileys")
 const pino = require("pino")
 const readline = require("readline")
 const fs = require("fs")
@@ -52,17 +52,31 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+let waVersion = null
+async function latestVersion() {
+  if (waVersion) return waVersion
+  try {
+    const fetched = await fetchLatestBaileysVersion()
+    waVersion = fetched.version
+  } catch (e) {
+    waVersion = null
+  }
+  return waVersion
+}
+
 async function openSocket() {
   fs.mkdirSync("./wa_auth", { recursive: true })
   const { state, saveCreds } = await useMultiFileAuthState("./wa_auth")
+  const version = await latestVersion()
   sock = makeWASocket({
+    version: version || undefined,
     auth: state,
     printQRInTerminal: false,
     logger: pino({ level: "silent" }),
-    browser: Browsers.ubuntu("Chrome"),
+    browser: Browsers.macOS("Chrome"),
     markOnlineOnConnect: false,
     syncFullHistory: false,
-    connectTimeoutMs: 20000,
+    connectTimeoutMs: 60000,
   })
   sock.ev.on("creds.update", saveCreds)
   sock.ev.on("messages.upsert", async ({ messages }) => {
@@ -168,11 +182,12 @@ async function openSocket() {
   })
   sock.ev.on("connection.update", async (update) => {
     if (update.connection === "open") out({ type: "ready" })
-    if (update.connection === "close" && !pairing) {
+    if (update.connection === "close") {
       const code = update.lastDisconnect?.error?.output?.statusCode
       out({ type: "closed", code })
-      if (code !== DisconnectReason.loggedOut) {
-        await sleep(3000)
+      if (code === DisconnectReason.loggedOut) return
+      if (code === DisconnectReason.restartRequired || !pairing) {
+        await sleep(code === DisconnectReason.restartRequired ? 500 : 3000)
         try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
       }
     }
@@ -191,10 +206,10 @@ async function freshPairSocket() {
 
 async function makeCode(phone) {
   const current = await freshPairSocket()
-  await new Promise((resolve) => {
-    const timer = setTimeout(resolve, 1200)
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
     const onUpdate = (update) => {
-      if (update.connection === "connecting" || update.qr) {
+      if (update.qr) {
         clearTimeout(timer)
         current.ev.off("connection.update", onUpdate)
         resolve()
@@ -203,6 +218,7 @@ async function makeCode(phone) {
     current.ev.on("connection.update", onUpdate)
   })
   const raw = await current.requestPairingCode(phone)
+  setTimeout(() => { pairing = false }, 90000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 
@@ -382,14 +398,7 @@ async function start() {
         const phone = String(data.phone).replace(/\D/g, "")
         let clean = ""
         let lastError = null
-        try {
-          clean = await makeCode(phone)
-        } catch (e) {
-          lastError = e
-          await sleep(800)
-          clean = await makeCode(phone)
-        }
-        pairing = false
+        clean = await makeCode(phone)
         if (!clean) throw lastError || new Error("Connection Closed")
         const shown = clean.length === 8 ? clean.slice(0, 4) + "-" + clean.slice(4) : clean
         out({ type: "code", code: shown, id: data.id || "" })

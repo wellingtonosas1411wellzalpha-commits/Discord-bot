@@ -30,7 +30,7 @@ async def pair_slash(interaction: discord.Interaction, phone: str, owner_number:
     await interaction.followup.send(
         f"Pairing code: `{code}`\n"
         f"Owner number: `{owner}`\n"
-        "Enter it now with no dash. It expires in about a minute.\n"
+        "Enter it now with no dash. Do it within 20 seconds.\n"
         "WhatsApp → Linked devices → Link a device → Link with phone number.",
         ephemeral=True,
     )
@@ -55,6 +55,6 @@ async def pair_prefix(ctx: commands.Context, phone: str, owner_number: str):
     await ctx.author.send(
         f"Pairing code: `{code}`\n"
         f"Owner number: `{owner}`\n"
-        "Enter it now with no dash. It expires in about a minute.\n"
+        "Enter it now with no dash. Do it within 20 seconds.\n"
         "WhatsApp → Linked devices → Link a device → Link with phone number."
     )
