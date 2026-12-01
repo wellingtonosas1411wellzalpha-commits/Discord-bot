@@ -18,10 +18,10 @@ def send_line(proc, payload):
     except Exception as e:
         print(f"WhatsApp send failed: {e}")
 
-def request_pair(phone: str, timeout: int = 40):
+def request_pair(phone: str, timeout: int = 90):
     proc = PROC.get("proc")
     if proc is None or proc.poll() is not None:
-        return None, LAST_ERROR["text"]
+        return None, LAST_ERROR["text"] or "WhatsApp door is not running. Deploy again, then retry .pair."
     req_id = uuid.uuid4().hex[:8]
     event = threading.Event()
     box = {}

@@ -191,7 +191,18 @@ async function freshPairSocket() {
 
 async function makeCode(phone) {
   const current = await freshPairSocket()
-  await sleep(800)
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("WhatsApp did not connect for pairing")), 25000)
+    const onUpdate = (update) => {
+      if (update.connection === "open" || update.qr || update.receivedPendingNotifications) {
+        clearTimeout(timer)
+        current.ev.off("connection.update", onUpdate)
+        resolve()
+      }
+    }
+    current.ev.on("connection.update", onUpdate)
+  })
+  await sleep(500)
   const raw = await current.requestPairingCode(phone)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
