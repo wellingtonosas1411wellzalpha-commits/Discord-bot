@@ -591,10 +591,14 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "joke":
         return safe(get_joke)
     if cmd in ("translate", "trt"):
-        if len(args) < 2:
-            return "Usage: .translate <language> <text>"
-        translated = run_async(translate_text(args[0], " ".join(args[1:])))
-        return build_translate_response(args[0], translated)
+        language = args[0] if args else ""
+        text = " ".join(args[1:]).strip()
+        if not text:
+            text = str((meta or {}).get("quotedText") or "").strip()
+        if not language or not text:
+            return "Usage: .trt <language> <text>\nOr reply to a message with .trt <language>"
+        translated = run_async(translate_text(language, text))
+        return build_translate_response(language, translated)
     if cmd == "profile":
         bal = get_balance(uid)
         return f"Profile: {name}\nWallet: ${bal['wallet']:,}\nBank: ${bal['bank']:,}\n" + safe(build_rank_text, uid, name or "You")

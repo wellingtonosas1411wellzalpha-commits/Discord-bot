@@ -170,6 +170,7 @@ VERSION_HISTORY = [
         "date": "2026-12-01",
         "changes": [
             ".tag pings members without showing the tags",
+            ".trt <language> <text> works, and replying with .trt <language> translates that message",
         ],
     },
     {

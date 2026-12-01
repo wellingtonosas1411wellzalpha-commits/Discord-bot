@@ -161,6 +161,11 @@ async function openSocket() {
         hasImage: Boolean(content.imageMessage),
         quoted: quoted.stanzaId || "",
         quotedParticipant: quoted.participant || "",
+        quotedText: quoted.quotedMessage?.conversation
+          || quoted.quotedMessage?.extendedTextMessage?.text
+          || quoted.quotedMessage?.imageMessage?.caption
+          || quoted.quotedMessage?.videoMessage?.caption
+          || "",
         participant: participant || msg.key.remoteJid || "",
         isGroup: String(msg.key.remoteJid || "").endsWith("@g.us"),
         replyToBot: Boolean(quoted.stanzaId && sentIds.has(quoted.stanzaId)),
