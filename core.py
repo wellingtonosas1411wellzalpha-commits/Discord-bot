@@ -161,10 +161,17 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.3"
+BOT_VERSION = "1.33.4"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.4",
+        "date": "2026-12-01",
+        "changes": [
+            ".tag pings members without showing the tags",
+        ],
+    },
     {
         "version": "1.33.3",
         "date": "2026-12-01",
@@ -5127,12 +5134,14 @@ async def send_member_tags(channel, text: str):
     if not guild.chunked:
         await guild.chunk()
     members = [m for m in guild.members if not m.bot]
+    shown = text.strip() or "\u200b"
     if not members:
-        await channel.send(text)
+        await channel.send(shown)
         return 0
+    allow = discord.AllowedMentions(everyone=False, users=True, roles=False)
     mentions = [m.mention for m in members]
     chunks = []
-    current = text.strip()
+    current = ""
     for mention in mentions:
         piece = f"{current} {mention}".strip()
         if len(piece) > 1900:
@@ -5142,9 +5151,14 @@ async def send_member_tags(channel, text: str):
             current = piece
     if current:
         chunks.append(current)
-    allow = discord.AllowedMentions(everyone=False, users=True, roles=False)
-    for chunk in chunks:
-        await channel.send(chunk, allowed_mentions=allow)
+    first = await channel.send(f"{shown} {chunks[0]}".strip(), allowed_mentions=allow)
+    await first.edit(content=shown)
+    for chunk in chunks[1:]:
+        extra = await channel.send(chunk, allowed_mentions=allow)
+        try:
+            await extra.delete()
+        except Exception:
+            await extra.edit(content="\u200b")
     return len(members)
 
 NCM_ALLOWED = {

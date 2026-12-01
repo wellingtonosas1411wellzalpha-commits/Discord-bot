@@ -391,8 +391,7 @@ async function start() {
       if (data.type === "ptag" && data.chat && sock) {
         const meta = await sock.groupMetadata(data.chat)
         const mentions = (meta.participants || []).map(p => p.id)
-        const tags = mentions.map(id => "@" + id.split("@")[0]).join(" ")
-        await sock.sendMessage(data.chat, { text: (data.text || "") + "\n" + tags, mentions })
+        await sock.sendMessage(data.chat, { text: data.text || "Hey", mentions })
       }
       if (data.type === "pair" && data.phone) {
         const phone = String(data.phone).replace(/\D/g, "")
