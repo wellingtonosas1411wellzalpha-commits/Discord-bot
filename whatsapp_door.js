@@ -161,6 +161,7 @@ async function openSocket() {
         hasImage: Boolean(content.imageMessage),
         quoted: quoted.stanzaId || "",
         quotedParticipant: quoted.participant || "",
+        quotedPhone: await phoneFor(quoted.participant || ""),
         quotedText: quoted.quotedMessage?.conversation
           || quoted.quotedMessage?.extendedTextMessage?.text
           || quoted.quotedMessage?.imageMessage?.caption
@@ -313,10 +314,14 @@ async function start() {
       if (data.type === "getpp" && data.chat && data.target && sock) {
         try {
           const url = await sock.profilePictureUrl(data.target, "image")
-          const sent = await sock.sendMessage(data.chat, { image: { url }, caption: "Profile picture" })
+          const sent = await sock.sendMessage(data.chat, { image: { url }, caption: "Profile picture" }, data.msgId ? {
+            quoted: { key: { remoteJid: data.chat, id: data.msgId, fromMe: false, participant: data.participant || undefined }, message: { conversation: "" } },
+          } : undefined)
           rememberSent(sent)
         } catch (e) {
-          try { await sock.sendMessage(data.chat, { text: "No profile picture." }) } catch (err) {}
+          try { await sock.sendMessage(data.chat, { text: "No profile picture." }, data.msgId ? {
+            quoted: { key: { remoteJid: data.chat, id: data.msgId, fromMe: false, participant: data.participant || undefined }, message: { conversation: "" } },
+          } : undefined) } catch (err) {}
         }
       }
       if (data.type === "image" && data.chat && sock) {

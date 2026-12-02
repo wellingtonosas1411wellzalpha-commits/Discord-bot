@@ -161,10 +161,18 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.4"
+BOT_VERSION = "1.33.5"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.5",
+        "date": "2026-12-02",
+        "changes": [
+            "Reply to someone, then use a user command, and it uses that person",
+            "Command answers stay attached to your message",
+        ],
+    },
     {
         "version": "1.33.4",
         "date": "2026-12-01",
@@ -4814,6 +4822,41 @@ def build_profile_embed(member):
 
 
 @bot.event
+
+async def fill_reply_target(message: discord.Message):
+    content = (message.content or "").strip()
+    if not message.reference or not content.startswith((".", "/")):
+        return
+    try:
+        replied = message.reference.resolved
+        if replied is None or isinstance(replied, discord.DeletedReferencedMessage):
+            replied = await message.channel.fetch_message(message.reference.message_id)
+    except (discord.NotFound, discord.HTTPException):
+        return
+    target = getattr(replied, "author", None)
+    if target is None or target.bot or target.id == message.author.id:
+        return
+    name = content[1:].split()[0].lower()
+    cmd = bot.get_command(name)
+    if cmd is None:
+        return
+    user_index = None
+    for i, param in enumerate(cmd.clean_params.values()):
+        ann = param.annotation
+        args = getattr(ann, "__args__", ())
+        if ann in (discord.Member, discord.User) or any(item in (discord.Member, discord.User) for item in args):
+            user_index = i
+            break
+    if user_index is None or message.mentions:
+        return
+    parts = content.split()
+    args = parts[1:]
+    if len(args) != user_index:
+        return
+    parts.insert(1 + user_index, target.mention)
+    message.content = " ".join(parts)
+
+
 async def on_message(message: discord.Message):
     if message.author.bot or bot_restarting:
         return
@@ -5022,6 +5065,7 @@ async def on_message(message: discord.Message):
         await handle_kiragpt_message(message.author, content, send_func)
         return
 
+    await fill_reply_target(message)
     await bot.process_commands(message)
 
 def start():

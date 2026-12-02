@@ -286,6 +286,22 @@ def pick_reply_sticker(command, reply):
         return random.choice(RANDOM_REACTIONS)
     return COMMAND_REACTIONS.get(name, "👍")
 
+def other_uid(args, meta, fallback):
+    for item in (meta or {}).get("mentions") or []:
+        if isinstance(item, dict):
+            digits = "".join(ch for ch in str(item.get("phone") or item.get("id") or "") if ch.isdigit())
+            if digits:
+                return wid(digits)
+    if args:
+        digits = "".join(ch for ch in str(args[0]) if ch.isdigit())
+        if len(digits) >= 8:
+            return wid(digits)
+    quoted = "".join(ch for ch in str((meta or {}).get("quotedPhone") or "") if ch.isdigit())
+    if quoted:
+        return wid(quoted)
+    return fallback
+
+
 def handle_text(text, phone, name, meta=None):
     from core import (
         wid, canonical_user, claim_link_code, build_balance_text, get_balance, active_mines_games,
@@ -466,8 +482,9 @@ def handle_text(text, phone, name, meta=None):
         reply = run_async(generate_code_response(prompt, mode=session.get("mode", "normal"), history=session.get("history")))
         return reply
     if cmd == "bal":
-        get_balance(uid)
-        return safe(build_balance_text, uid)
+        target = other_uid(args, meta, uid)
+        get_balance(target)
+        return safe(build_balance_text, target)
     if cmd == "daily":
         return safe(do_daily, uid)
     if cmd == "work":
@@ -481,7 +498,8 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "lb":
         return safe(build_leaderboard_text)
     if cmd == "rank":
-        return safe(build_rank_text, uid, name or "You")
+        target = other_uid(args, meta, uid)
+        return safe(build_rank_text, target, "Them" if target != uid else (name or "You"))
     if cmd == "ranklb":
         return safe(build_ranklb_text)
     if cmd == "withdraw":
@@ -493,9 +511,12 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "payloan":
         return safe(pay_loan, uid, args[0]) if args else "Usage: .payloan <amount>"
     if cmd == "donate":
-        return safe(do_donate, uid, wid(args[0]), args[1]) if len(args) >= 2 else "Usage: .donate <number> <amount>"
+        amount = args[-1] if args else ""
+        target = other_uid(args[:-1], meta, None)
+        return safe(do_donate, uid, target, amount) if target and amount else "Usage: .donate <amount> or reply with .donate <amount>"
     if cmd == "rob":
-        return safe(do_rob, uid, wid(args[0])) if args else "Usage: .rob <number>"
+        target = other_uid(args, meta, None)
+        return safe(do_rob, uid, target) if target else "Usage: .rob <number> or reply to them"
     if cmd == "jobs":
         return safe(build_jobs_list_text)
     if cmd == "myjob":
@@ -505,7 +526,8 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "treasury":
         return f"Treasury: ${get_treasury():,}\nBot bank: ${get_bot_bank():,}"
     if cmd == "pet":
-        return safe(build_pet_text, name or "You", uid)
+        target = other_uid(args, meta, uid)
+        return safe(build_pet_text, "Them" if target != uid else (name or "You"), target)
     if cmd == "buypet":
         return safe(buy_pet, uid, args[0], " ".join(args[1:])) if len(args) >= 2 else "Usage: .buypet <type> <name>"
     if cmd == "feedpet":
@@ -522,7 +544,8 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "use":
         return safe(use_global_item, uid, args[0]) if args else "Usage: .use <item>"
     if cmd == "inventory":
-        return safe(build_inventory_text, name or "You", uid)
+        target = other_uid(args, meta, uid)
+        return safe(build_inventory_text, "Them" if target != uid else (name or "You"), target)
     if cmd == "market":
         return safe(build_market_text)
     if cmd == "sell":
@@ -600,10 +623,13 @@ def handle_text(text, phone, name, meta=None):
         translated = run_async(translate_text(language, text))
         return build_translate_response(language, translated)
     if cmd == "profile":
-        bal = get_balance(uid)
-        return f"Profile: {name}\nWallet: ${bal['wallet']:,}\nBank: ${bal['bank']:,}\n" + safe(build_rank_text, uid, name or "You")
+        target = other_uid(args, meta, uid)
+        shown = name if target == uid else "Them"
+        bal = get_balance(target)
+        return f"Profile: {shown}\nWallet: ${bal['wallet']:,}\nBank: ${bal['bank']:,}\n" + safe(build_rank_text, target, shown)
     if cmd == "achievements":
-        return safe(build_achievements_text, name or "You", uid)
+        target = other_uid(args, meta, uid)
+        return safe(build_achievements_text, "Them" if target != uid else (name or "You"), target)
     if cmd == "cds":
         return safe(build_cooldowns_text, uid)
     if cmd == "updateinfo":
@@ -614,13 +640,15 @@ def handle_text(text, phone, name, meta=None):
     if cmd == "repo":
         return "https://github.com/wellingtonosas1411wellzalpha-commits/Discord-bot"
     if cmd == "marry":
-        return safe(propose_marriage, uid, wid(args[0])) if args else "Usage: .marry <number>"
+        target = other_uid(args, meta, None)
+        return safe(propose_marriage, uid, target) if target else "Usage: .marry <number> or reply to them"
     if cmd == "marryaccept":
         return safe(accept_marriage, uid)
     if cmd == "divorce":
         return safe(do_divorce, uid)
     if cmd == "partner":
-        return f"Partner: {get_partner(uid) or 'Not married'}"
+        target = other_uid(args, meta, uid)
+        return f"Partner: {get_partner(target) or 'Not married'}"
     if cmd == "afk":
         reason = " ".join(args) or "busy"
         set_afk(uid, reason)
@@ -835,7 +863,7 @@ def handle_text(text, phone, name, meta=None):
         if mentions and isinstance(mentions[0], dict):
             target = mentions[0].get("jid") or ""
         if not target:
-            target = (meta or {}).get("participant") or ""
+            target = (meta or {}).get("quotedParticipant") or (meta or {}).get("participant") or ""
         if not target:
             return "Couldn't find that profile."
         return {"type": "getpp", "chat": chat, "target": target, "text": "Profile picture"}
