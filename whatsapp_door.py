@@ -837,9 +837,9 @@ def handle_text(text, phone, name, meta=None):
         set_meta(f"antilink:{chat}", state)
         return f"Antilink is {state}."
     if cmd == "purge":
-        return {"type": "purge", "chat": chat, "count": 10}
+        return {"type": "purge", "chat": chat}
     if cmd == "clear":
-        return {"type": "clear", "chat": chat, "count": 10}
+        return {"type": "clear", "chat": chat}
     if cmd == "update":
         set_meta("wa_update_chat", chat)
         try:

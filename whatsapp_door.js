@@ -380,13 +380,16 @@ async function start() {
         }
       }
       if (data.type === "purge" && data.chat && sock) {
-        const list = (recentByChat.get(data.chat) || []).slice(-(data.count || 10))
+        const list = [
+          ...(recentByChat.get(data.chat) || []),
+          ...(sentByChat.get(data.chat) || []),
+        ]
         for (const key of list) {
           try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
         }
       }
       if (data.type === "clear" && data.chat && sock) {
-        const list = (sentByChat.get(data.chat) || []).slice(-(data.count || 10))
+        const list = recentByChat.get(data.chat) || []
         for (const key of list) {
           try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
         }

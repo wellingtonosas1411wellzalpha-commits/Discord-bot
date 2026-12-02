@@ -1,67 +1,58 @@
 from core import *
 
-@bot.tree.command(name="purge", description="Delete the last 10 messages here")
+LIMIT = 100
+
+async def can_manage(user):
+    return isinstance(user, discord.Member) and user.guild_permissions.manage_messages
+
+@bot.tree.command(name="purge", description="Delete recent messages, including bot replies")
 async def purge_slash(interaction: discord.Interaction):
-    if not isinstance(interaction.user, discord.Member) or not interaction.user.guild_permissions.manage_messages:
+    if not await can_manage(interaction.user):
         await interaction.response.send_message("You need Manage Messages.", ephemeral=True)
         return
     await interaction.response.defer(ephemeral=True)
-    deleted = 0
-    async for message in interaction.channel.history(limit=10):
+    async for message in interaction.channel.history(limit=LIMIT):
         try:
             await message.delete()
-            deleted += 1
         except Exception:
             pass
     await interaction.followup.send("Done.", ephemeral=True, delete_after=1)
 
 @bot.command(name="purge")
 async def purge_prefix(ctx: commands.Context):
-    if not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.manage_messages:
+    if not await can_manage(ctx.author):
         await ctx.reply("You need Manage Messages.", mention_author=False)
         return
-    deleted = 0
-    async for message in ctx.channel.history(limit=10):
+    async for message in ctx.channel.history(limit=LIMIT):
         try:
             await message.delete()
-            deleted += 1
         except Exception:
             pass
 
-@bot.tree.command(name="clear", description="Delete Xephon's last 10 messages here")
+@bot.tree.command(name="clear", description="Delete recent messages, but keep bot replies")
 async def clear_slash(interaction: discord.Interaction):
-    if not isinstance(interaction.user, discord.Member) or not interaction.user.guild_permissions.manage_messages:
+    if not await can_manage(interaction.user):
         await interaction.response.send_message("You need Manage Messages.", ephemeral=True)
         return
     await interaction.response.defer(ephemeral=True)
-    deleted = 0
-    async for message in interaction.channel.history(limit=50):
+    async for message in interaction.channel.history(limit=LIMIT):
         if message.author.id == interaction.client.user.id:
-            try:
-                await message.delete()
-                deleted += 1
-            except Exception:
-                pass
-            if deleted >= 10:
-                break
+            continue
+        try:
+            await message.delete()
+        except Exception:
+            pass
     await interaction.followup.send("Done.", ephemeral=True, delete_after=1)
 
 @bot.command(name="clear")
 async def clear_prefix(ctx: commands.Context):
-    if not isinstance(ctx.author, discord.Member) or not ctx.author.guild_permissions.manage_messages:
+    if not await can_manage(ctx.author):
         await ctx.reply("You need Manage Messages.", mention_author=False)
         return
-    deleted = 0
-    async for message in ctx.channel.history(limit=50):
+    async for message in ctx.channel.history(limit=LIMIT):
         if message.author.id == ctx.bot.user.id:
-            try:
-                await message.delete()
-                deleted += 1
-            except Exception:
-                pass
-            if deleted >= 10:
-                break
-    try:
-        await ctx.message.delete()
-    except Exception:
-        pass
+            continue
+        try:
+            await message.delete()
+        except Exception:
+            pass
