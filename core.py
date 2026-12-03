@@ -161,10 +161,18 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.6"
+BOT_VERSION = "1.33.7"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.7",
+        "date": "2026-12-03",
+        "changes": [
+            "Bot stays online after an update and keeps retrying if Discord drops",
+            "Ping replies and reply boxes use the cleaner Xephon box",
+        ],
+    },
     {
         "version": "1.33.6",
         "date": "2026-12-02",
@@ -4831,6 +4839,11 @@ def build_profile_embed(member):
 
 @bot.event
 
+
+def cool_box(title: str, *lines: str) -> str:
+    body = "\n".join(f"┃  {line}" for line in lines if line)
+    return f"╭━━━〔 {title} 〕━━━╮\n{body}\n╰━━━━━━━━━━━━━━━╯\n"
+
 async def fill_reply_target(message: discord.Message):
     content = (message.content or "").strip()
     if not message.reference or not content.startswith((".", "/")):
@@ -5114,24 +5127,16 @@ def start():
 
         threading.Thread(target=run_keep_alive, daemon=True).start()
 
-        for attempt in range(1, 9):
+        attempt = 0
+        while True:
+            attempt += 1
             try:
                 bot.run(TOKEN)
-                break
+                print("Discord session ended. Reconnecting.")
             except Exception as e:
-                text_err = str(e)
-                rate_limited = (
-                    isinstance(e, discord.HTTPException)
-                    and (getattr(e, "status", None) == 429 or "1015" in text_err or "rate" in text_err.lower())
-                ) or "Session is closed" in text_err or "1015" in text_err
-                if not rate_limited:
-                    raise
-                wait = min(300, 30 * attempt)
-                print(f"Discord login failed. Fresh restart in {wait}s. ({e.__class__.__name__})")
-                time.sleep(wait)
-                os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
-        else:
-            raise RuntimeError("Discord kept rate-limiting this host. Wait and deploy once.")
+                print(f"Discord login failed. Staying up and retrying. ({e.__class__.__name__}: {e})")
+            wait = min(120, 15 * min(attempt, 8))
+            time.sleep(wait)
 
 
 # moved from economy/rob.py

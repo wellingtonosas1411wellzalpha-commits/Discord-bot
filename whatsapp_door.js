@@ -243,7 +243,7 @@ async function start() {
             sent = await sock.sendMessage(data.chat, payload, {
               quoted: {
                 key: { remoteJid: data.chat, id: data.msgId, fromMe: false, participant: data.participant || undefined },
-                message: { conversation: data.quote || "" },
+                message: { conversation: data.quote || "✦ Xephon" },
               },
             })
           } catch (e) {

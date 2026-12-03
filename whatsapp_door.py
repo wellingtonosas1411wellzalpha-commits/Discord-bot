@@ -437,7 +437,7 @@ def handle_text(text, phone, name, meta=None):
             save_links(links)
         return "Linked. This WhatsApp is saved. You won't have to link again." if linked else "That code is not valid. Run .link on Discord first."
     if cmd == "ping":
-        return "Pong"
+        return "╭━━━〔 🏓 ᴘɪɴɢ 〕━━━╮\n┃  Pong\n┃  Xephon is online\n╰━━━━━━━━━━━━━━━╯"
     if cmd in ("image", "img", "sticker", "stick"):
         if not args:
             return "Usage: .image <what you want> or .sticker <what you want>"
@@ -1049,7 +1049,7 @@ def run():
                                     "text": item.get("text"),
                                     "msgId": data.get("msgId"),
                                     "participant": data.get("participant"),
-                                    "quote": raw_text[:120],
+                                    "quote": "✦ Xephon",
                                 })
                         else:
                             send_line(proc, {
@@ -1058,7 +1058,7 @@ def run():
                                 "text": item,
                                 "msgId": data.get("msgId"),
                                 "participant": data.get("participant"),
-                                "quote": raw_text[:120],
+                                "quote": "✦ Xephon",
                             })
             code = proc.wait()
             LAST_ERROR["text"] = f"WhatsApp door stopped ({code})"
