@@ -444,11 +444,11 @@ async function keepAlive() {
   while (true) {
     try {
       await start()
-      out({ type: "error", error: "door stopped, restarting" })
+      await new Promise(() => {})
     } catch (e) {
       out({ type: "error", error: "door restart: " + String(e && e.message || e) })
+      await sleep(3000)
     }
-    await sleep(3000)
   }
 }
 keepAlive()
