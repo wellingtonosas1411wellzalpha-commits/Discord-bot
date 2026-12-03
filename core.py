@@ -4837,9 +4837,6 @@ def build_profile_embed(member):
 # ---------- Fun / Utility Commands ----------
 
 
-@bot.event
-
-
 def cool_box(title: str, *lines: str) -> str:
     body = "\n".join(f"┃  {line}" for line in lines if line)
     return f"╭━━━〔 {title} 〕━━━╮\n{body}\n╰━━━━━━━━━━━━━━━╯\n"
@@ -4878,6 +4875,7 @@ async def fill_reply_target(message: discord.Message):
     message.content = " ".join(parts)
 
 
+@bot.event
 async def on_message(message: discord.Message):
     if message.author.bot or bot_restarting:
         return
