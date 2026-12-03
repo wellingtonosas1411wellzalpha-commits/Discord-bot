@@ -1049,7 +1049,7 @@ def run():
                                     "text": item.get("text"),
                                     "msgId": data.get("msgId"),
                                     "participant": data.get("participant"),
-                                    "quote": "✦ Xephon",
+                                    "quote": (raw_text[:80] or "✦ Xephon"),
                                 })
                         else:
                             send_line(proc, {
@@ -1058,7 +1058,7 @@ def run():
                                 "text": item,
                                 "msgId": data.get("msgId"),
                                 "participant": data.get("participant"),
-                                "quote": "✦ Xephon",
+                                "quote": (raw_text[:80] or "✦ Xephon"),
                             })
             code = proc.wait()
             LAST_ERROR["text"] = f"WhatsApp door stopped ({code})"

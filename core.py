@@ -161,10 +161,18 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.7"
+BOT_VERSION = "1.33.8"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.8",
+        "date": "2026-12-03",
+        "changes": [
+            "Ping always sends a reply, even if the box fails",
+            "Reply boxes show your message again",
+        ],
+    },
     {
         "version": "1.33.7",
         "date": "2026-12-03",
