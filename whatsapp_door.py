@@ -1062,7 +1062,11 @@ def run():
                                     "quote": (raw_text[:80] or "✦ Xephon"),
                                 })
                 except Exception as door_err:
-                    print(f"WhatsApp command failed, door stays up: {door_err}")
+                    try:
+                        from core import log_error
+                        log_error("whatsapp", door_err)
+                    except Exception:
+                        print(f"WhatsApp command failed, door stays up: {door_err}")
                     continue
             code = proc.wait()
             LAST_ERROR["text"] = f"WhatsApp door stopped ({code})"

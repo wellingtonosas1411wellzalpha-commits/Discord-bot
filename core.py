@@ -161,10 +161,49 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.34.0"
+ERROR_LOG = []
+
+def log_error(source, message):
+    text = f"{time.strftime('%Y-%m-%d %H:%M:%S')} [{source}] {message}"
+    print(text, flush=True)
+    ERROR_LOG.append(text)
+    del ERROR_LOG[:-20]
+
+def health_payload():
+    discord_ready = bool(getattr(bot, "is_ready", lambda: False)())
+    raw = getattr(bot, "latency", None)
+    try:
+        latency_ms = round(float(raw) * 1000)
+    except (TypeError, ValueError):
+        latency_ms = None
+    wa_error = ""
+    try:
+        from whatsapp_door import LAST_ERROR
+        wa_error = LAST_ERROR.get("text") or ""
+    except Exception:
+        wa_error = "door not loaded"
+    return {
+        "ok": discord_ready,
+        "version": BOT_VERSION,
+        "uptime_s": int(time.time() - BOT_START_TIME),
+        "discord": "ready" if discord_ready else "not ready",
+        "latency_ms": latency_ms,
+        "whatsapp": wa_error,
+        "last_errors": ERROR_LOG[-5:],
+    }
+
+BOT_VERSION = "1.34.1"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.1",
+        "date": "2026-12-03",
+        "changes": [
+            "/health reports Discord and WhatsApp, and fails if Discord is not ready",
+            ".status shows the last errors",
+        ],
+    },
     {
         "version": "1.34.0",
         "date": "2026-12-03",
@@ -1534,7 +1573,7 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.BadArgument):
         await ctx.reply("❌ I couldn't read one of those arguments.", mention_author=False)
         return
-    print(f"Command error in {getattr(ctx.command, 'name', '?')}: {error}")
+    log_error("command", f"{getattr(ctx.command, 'name', '?')}: {error}")
     await ctx.reply("❌ That command failed. Try again.", mention_author=False)
 
 afk_users = {}  # user_id -> reason
@@ -5139,8 +5178,11 @@ def start():
         keep_alive_app = Flask(__name__)
 
         @keep_alive_app.route("/")
+        @keep_alive_app.route("/health")
         def keep_alive_home():
-            return "Xephon bot is alive."
+            payload = health_payload()
+            code = 200 if payload["ok"] else 503
+            return json.dumps(payload), code, {"Content-Type": "application/json"}
 
         def run_keep_alive():
             port = int(os.environ.get("PORT", 8080))
