@@ -99,15 +99,21 @@ async function openSocket() {
         || {}
       rememberIncoming(msg, text || linkUrl)
       const idOf = (jid) => String(jid || "").split("@")[0].split(":")[0]
+      const pingChat = msg.key.remoteJid || ""
       const rawPing = (text || "").trim().toLowerCase()
-      if (rawPing === ".ping" || rawPing === "/ping") {
+      if ((rawPing === ".ping" || rawPing === "/ping") && pingChat) {
         const stamp = Number(msg.messageTimestamp || 0) * 1000
         const ms = stamp ? Math.max(0, Date.now() - stamp) : 0
         const body = `╭━━━〔 🏓 ᴘɪɴɢ 〕━━━╮\n┃  Pong  ${ms}ms\n┃  Xephon is online\n╰━━━━━━━━━━━━━━━╯`
         try {
-          await sock.sendMessage(chat, { text: body }, { quoted: msg })
+          await sock.sendMessage(pingChat, { text: body }, {
+            quoted: {
+              key: msg.key,
+              message: { conversation: text || ".ping" },
+            },
+          })
         } catch (e) {
-          try { await sock.sendMessage(chat, { text: body }) } catch (err) {}
+          try { await sock.sendMessage(pingChat, { text: body }) } catch (err) {}
         }
         continue
       }
@@ -434,10 +440,18 @@ async function start() {
   })
 }
 
-start().catch((e) => {
-  out({ type: "error", error: String(e) })
-  process.exit(1)
-})
+async function keepAlive() {
+  while (true) {
+    try {
+      await start()
+      out({ type: "error", error: "door stopped, restarting" })
+    } catch (e) {
+      out({ type: "error", error: "door restart: " + String(e && e.message || e) })
+    }
+    await sleep(3000)
+  }
+}
+keepAlive()
 
 process.on("uncaughtException", (err) => {
   out({ type: "error", error: "uncaught: " + String(err && err.message || err) })

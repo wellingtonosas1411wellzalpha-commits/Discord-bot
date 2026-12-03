@@ -161,10 +161,18 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.9"
+BOT_VERSION = "1.34.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.0",
+        "date": "2026-12-03",
+        "changes": [
+            "A failed command cannot take WhatsApp or the bot offline",
+            "WhatsApp .ping no longer touches the socket before the chat is known",
+        ],
+    },
     {
         "version": "1.33.9",
         "date": "2026-12-03",

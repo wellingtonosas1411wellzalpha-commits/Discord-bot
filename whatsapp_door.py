@@ -942,124 +942,128 @@ def run():
             )
             PROC["proc"] = proc
             for line in proc.stdout:
-                line = line.strip()
-                if not line:
-                    continue
-                if not line.startswith("{"):
-                    print(f"WhatsApp: {line}")
-                    continue
                 try:
-                    data = json.loads(line)
-                except Exception:
-                    print(f"WhatsApp: {line}")
-                    continue
-                kind = data.get("type")
-                if kind in ("code", "ready", "creds"):
-                    save_auth(here)
-                if kind == "ready":
+                    line = line.strip()
+                    if not line:
+                        continue
+                    if not line.startswith("{"):
+                        print(f"WhatsApp: {line}")
+                        continue
                     try:
-                        from core import get_meta, set_meta, build_updateinfo_plain
-                        chat = get_meta("wa_update_chat")
-                        if chat:
-                            set_meta("wa_update_chat", "")
-                            send_line(proc, {"type": "send", "chat": chat, "text": build_updateinfo_plain()})
-                    except Exception as e:
-                        print(f"WhatsApp update paste failed: {e}")
-                if kind == "code":
-                    waiter = WAITERS.get(data.get("id"))
-                    if waiter:
-                        waiter[1]["code"] = data.get("code")
-                        waiter[0].set()
-                elif kind == "error":
-                    LAST_ERROR["text"] = data.get("error") or "WhatsApp error"
-                    waiter = WAITERS.get(data.get("id"))
-                    if waiter:
-                        waiter[1]["error"] = LAST_ERROR["text"]
-                        waiter[0].set()
-                elif kind == "deleted":
-                    from core import get_meta
-                    chat = data.get("chat") or ""
-                    if get_meta(f"antidelete:{chat}") == "on":
-                        who = data.get("name") or data.get("from") or "Someone"
-                        text = data.get("text") or ""
-                        send_line(proc, {"type": "send", "chat": chat, "text": f"@{data.get('from','')} tried to delete: {text}"})
-                    continue
-                elif kind == "message":
-                    try:
-                        raw_text = (data.get("text") or "").strip()
-                        from core import canonical_user, get_meta, ncm_enabled, wid, clean_wa
+                        data = json.loads(line)
+                    except Exception:
+                        print(f"WhatsApp: {line}")
+                        continue
+                    kind = data.get("type")
+                    if kind in ("code", "ready", "creds"):
+                        save_auth(here)
+                    if kind == "ready":
+                        try:
+                            from core import get_meta, set_meta, build_updateinfo_plain
+                            chat = get_meta("wa_update_chat")
+                            if chat:
+                                set_meta("wa_update_chat", "")
+                                send_line(proc, {"type": "send", "chat": chat, "text": build_updateinfo_plain()})
+                        except Exception as e:
+                            print(f"WhatsApp update paste failed: {e}")
+                    if kind == "code":
+                        waiter = WAITERS.get(data.get("id"))
+                        if waiter:
+                            waiter[1]["code"] = data.get("code")
+                            waiter[0].set()
+                    elif kind == "error":
+                        LAST_ERROR["text"] = data.get("error") or "WhatsApp error"
+                        waiter = WAITERS.get(data.get("id"))
+                        if waiter:
+                            waiter[1]["error"] = LAST_ERROR["text"]
+                            waiter[0].set()
+                    elif kind == "deleted":
+                        from core import get_meta
                         chat = data.get("chat") or ""
-                        sender_ids = {
-                            clean_wa(data.get("from")),
-                            clean_wa(data.get("phone")),
-                            clean_wa(data.get("lid")),
-                        }
-                        sender_ids.discard("")
-                        muted = set(json.loads(get_meta(f"mute:{chat}") or "[]"))
-                        if sender_ids & muted:
-                            send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
-                            continue
-                        text_lower = raw_text.lower()
-                        link_bits = ("http://", "https://", "www.", "wa.me", "chat.whatsapp.com", "t.me/", "discord.gg", "bit.ly", "youtu", ".com", ".ng", ".app", ".net", ".org")
-                        if get_meta(f"antilink:{chat}") == "on" and any(bit in text_lower for bit in link_bits):
-                            send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
-                            continue
-                        bad = json.loads(get_meta(f"abw:{chat}") or '{"on": false, "words": []}')
-                        if bad.get("on") and any(word and word in text_lower for word in bad.get("words", [])):
-                            send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
-                            continue
-                        is_command = raw_text.startswith(".") or raw_text.startswith("/")
-                        if not is_command:
-                            uid = canonical_user(wid(data.get("from", "")))
-                            words = {part.strip(".,!?").lower() for part in raw_text.split()}
-                            dm_gpt = (not data.get("isGroup")) and get_meta("wa_gpt_on") == "on"
-                            gpt_open = dm_gpt or (get_meta("wa_gpt_on") == "on" and bool(words.intersection({"z", "x", "xephon"}) or data.get("replyToBot")))
-                            if not gpt_open and not ncm_enabled.get(uid):
+                        if get_meta(f"antidelete:{chat}") == "on":
+                            who = data.get("name") or data.get("from") or "Someone"
+                            text = data.get("text") or ""
+                            send_line(proc, {"type": "send", "chat": chat, "text": f"@{data.get('from','')} tried to delete: {text}"})
+                        continue
+                    elif kind == "message":
+                        try:
+                            raw_text = (data.get("text") or "").strip()
+                            from core import canonical_user, get_meta, ncm_enabled, wid, clean_wa
+                            chat = data.get("chat") or ""
+                            sender_ids = {
+                                clean_wa(data.get("from")),
+                                clean_wa(data.get("phone")),
+                                clean_wa(data.get("lid")),
+                            }
+                            sender_ids.discard("")
+                            muted = set(json.loads(get_meta(f"mute:{chat}") or "[]"))
+                            if sender_ids & muted:
+                                send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
                                 continue
-                        reply = handle_text(
-                            raw_text,
-                            data.get("from", ""),
-                            data.get("name") or "You",
-                            data,
+                            text_lower = raw_text.lower()
+                            link_bits = ("http://", "https://", "www.", "wa.me", "chat.whatsapp.com", "t.me/", "discord.gg", "bit.ly", "youtu", ".com", ".ng", ".app", ".net", ".org")
+                            if get_meta(f"antilink:{chat}") == "on" and any(bit in text_lower for bit in link_bits):
+                                send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
+                                continue
+                            bad = json.loads(get_meta(f"abw:{chat}") or '{"on": false, "words": []}')
+                            if bad.get("on") and any(word and word in text_lower for word in bad.get("words", [])):
+                                send_line(proc, {"type": "delete", "chat": chat, "msgId": data.get("msgId"), "participant": data.get("participant")})
+                                continue
+                            is_command = raw_text.startswith(".") or raw_text.startswith("/")
+                            if not is_command:
+                                uid = canonical_user(wid(data.get("from", "")))
+                                words = {part.strip(".,!?").lower() for part in raw_text.split()}
+                                dm_gpt = (not data.get("isGroup")) and get_meta("wa_gpt_on") == "on"
+                                gpt_open = dm_gpt or (get_meta("wa_gpt_on") == "on" and bool(words.intersection({"z", "x", "xephon"}) or data.get("replyToBot")))
+                                if not gpt_open and not ncm_enabled.get(uid):
+                                    continue
+                            reply = handle_text(
+                                raw_text,
+                                data.get("from", ""),
+                                data.get("name") or "You",
+                                data,
+                            )
+                        except Exception as e:
+                            reply = f"Command failed: {e.__class__.__name__}: {e}"
+                        replies = reply if isinstance(reply, list) else [reply]
+                        reply_text = " ".join(
+                            item if isinstance(item, str) else str(item.get("text") or "")
+                            for item in replies
                         )
-                    except Exception as e:
-                        reply = f"Command failed: {e.__class__.__name__}: {e}"
-                    replies = reply if isinstance(reply, list) else [reply]
-                    reply_text = " ".join(
-                        item if isinstance(item, str) else str(item.get("text") or "")
-                        for item in replies
-                    )
-                    if raw_text.startswith(".") or raw_text.startswith("/"):
-                        emoji = pick_reply_sticker(raw_text, reply_text)
-                        send_line(proc, {
-                            "type": "react",
-                            "chat": data.get("chat"),
-                            "emoji": emoji,
-                            "msgId": data.get("msgId"),
-                            "participant": data.get("participant"),
-                        })
-                    for item in replies:
-                        if isinstance(item, dict):
-                            item.setdefault("chat", data.get("chat"))
-                            send_line(proc, item)
-                            if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit", "imagegen", "stickgen", "stickerfile", "getpp"):
+                        if raw_text.startswith(".") or raw_text.startswith("/"):
+                            emoji = pick_reply_sticker(raw_text, reply_text)
+                            send_line(proc, {
+                                "type": "react",
+                                "chat": data.get("chat"),
+                                "emoji": emoji,
+                                "msgId": data.get("msgId"),
+                                "participant": data.get("participant"),
+                            })
+                        for item in replies:
+                            if isinstance(item, dict):
+                                item.setdefault("chat", data.get("chat"))
+                                send_line(proc, item)
+                                if item.get("text") and item.get("type") not in ("ptag", "send", "react", "delete", "poll", "image", "sticker", "clear", "purge", "edit", "imagegen", "stickgen", "stickerfile", "getpp"):
+                                    send_line(proc, {
+                                        "type": "send",
+                                        "chat": data.get("chat"),
+                                        "text": item.get("text"),
+                                        "msgId": data.get("msgId"),
+                                        "participant": data.get("participant"),
+                                        "quote": (raw_text[:80] or "✦ Xephon"),
+                                    })
+                            else:
                                 send_line(proc, {
                                     "type": "send",
                                     "chat": data.get("chat"),
-                                    "text": item.get("text"),
+                                    "text": item,
                                     "msgId": data.get("msgId"),
                                     "participant": data.get("participant"),
                                     "quote": (raw_text[:80] or "✦ Xephon"),
                                 })
-                        else:
-                            send_line(proc, {
-                                "type": "send",
-                                "chat": data.get("chat"),
-                                "text": item,
-                                "msgId": data.get("msgId"),
-                                "participant": data.get("participant"),
-                                "quote": (raw_text[:80] or "✦ Xephon"),
-                            })
+                except Exception as door_err:
+                    print(f"WhatsApp command failed, door stays up: {door_err}")
+                    continue
             code = proc.wait()
             LAST_ERROR["text"] = f"WhatsApp door stopped ({code})"
         except Exception as e:
