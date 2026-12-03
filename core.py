@@ -161,10 +161,17 @@ def claim_link_code(code: str, linked_id: str):
     return discord_user_id
 
 BOT_START_TIME = time.time()
-BOT_VERSION = "1.33.8"
+BOT_VERSION = "1.33.9"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.33.9",
+        "date": "2026-12-03",
+        "changes": [
+            "WhatsApp .ping replies in the door, before Python, to stay fast",
+        ],
+    },
     {
         "version": "1.33.8",
         "date": "2026-12-03",

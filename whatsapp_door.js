@@ -99,6 +99,18 @@ async function openSocket() {
         || {}
       rememberIncoming(msg, text || linkUrl)
       const idOf = (jid) => String(jid || "").split("@")[0].split(":")[0]
+      const rawPing = (text || "").trim().toLowerCase()
+      if (rawPing === ".ping" || rawPing === "/ping") {
+        const stamp = Number(msg.messageTimestamp || 0) * 1000
+        const ms = stamp ? Math.max(0, Date.now() - stamp) : 0
+        const body = `╭━━━〔 🏓 ᴘɪɴɢ 〕━━━╮\n┃  Pong  ${ms}ms\n┃  Xephon is online\n╰━━━━━━━━━━━━━━━╯`
+        try {
+          await sock.sendMessage(chat, { text: body }, { quoted: msg })
+        } catch (e) {
+          try { await sock.sendMessage(chat, { text: body }) } catch (err) {}
+        }
+        continue
+      }
       const participant = msg.key.participant || ""
       const participantAlt = msg.key.participantAlt || msg.key.participantPn || ""
       const chat = msg.key.remoteJid || ""
