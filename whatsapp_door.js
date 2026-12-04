@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason, fetchLatestBaileysVersion } = require("@whiskeysockets/baileys")
+const { default: makeWASocket, useMultiFileAuthState, Browsers, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion } = require("@whiskeysockets/baileys")
 const pino = require("pino")
 const readline = require("readline")
 const fs = require("fs")
@@ -56,10 +56,15 @@ let waVersion = null
 async function latestVersion() {
   if (waVersion) return waVersion
   try {
-    const fetched = await fetchLatestBaileysVersion()
-    waVersion = fetched.version
+    const live = await fetchLatestWaWebVersion()
+    waVersion = live.version
   } catch (e) {
-    waVersion = null
+    try {
+      const fetched = await fetchLatestBaileysVersion()
+      waVersion = fetched.version
+    } catch (err) {
+      waVersion = null
+    }
   }
   return waVersion
 }
@@ -231,19 +236,17 @@ async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
   const current = await freshPairSocket()
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 25000)
-    const onUpdate = (update) => {
-      if (update.qr || update.connection === "connecting") {
-        clearTimeout(timer)
-        current.ev.off("connection.update", onUpdate)
-        resolve()
-      }
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 30000)
+    const onUpdate = async (update) => {
+      if (!update.qr || current.authState?.creds?.registered) return
+      clearTimeout(timer)
+      current.ev.off("connection.update", onUpdate)
+      resolve()
     }
     current.ev.on("connection.update", onUpdate)
   })
-  await sleep(800)
   const raw = await current.requestPairingCode(number)
-  setTimeout(() => { pairing = false }, 120000)
+  setTimeout(() => { pairing = false }, 180000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 

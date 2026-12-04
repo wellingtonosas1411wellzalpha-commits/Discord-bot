@@ -56,6 +56,7 @@ async def pair_prefix(ctx: commands.Context, phone: str, owner_number: str):
     await ctx.author.send(
         f"Pairing code: `{code}`\n"
         f"Owner number: `{owner}`\n"
-        "Enter it now with no dash. Do it within 20 seconds.\n"
-        "WhatsApp → Linked devices → Link a device → Link with phone number."
+        "Enter it now. The dash is fine.\n"
+        "WhatsApp → Linked devices → Link a device → Link with phone number.\n"
+        "Use the bot number with country code, like 234..."
     )

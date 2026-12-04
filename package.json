@@ -2,7 +2,7 @@
   "name": "xephon-whatsapp",
   "private": true,
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.18",
+    "@whiskeysockets/baileys": "^6.7.21",
     "pino": "^9.0.0"
   }
 }

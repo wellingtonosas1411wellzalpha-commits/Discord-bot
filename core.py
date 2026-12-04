@@ -192,10 +192,17 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.3"
+BOT_VERSION = "1.34.4"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.4",
+        "date": "2026-12-04",
+        "changes": [
+            "WhatsApp pair uses the live WhatsApp version so the phone can link",
+        ],
+    },
     {
         "version": "1.34.3",
         "date": "2026-12-04",
