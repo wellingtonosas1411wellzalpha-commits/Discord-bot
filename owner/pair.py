@@ -30,8 +30,9 @@ async def pair_slash(interaction: discord.Interaction, phone: str, owner_number:
     await interaction.followup.send(
         f"Pairing code: `{code}`\n"
         f"Owner number: `{owner}`\n"
-        "Enter it now with no dash. Do it within 20 seconds.\n"
-        "WhatsApp → Linked devices → Link a device → Link with phone number.",
+        "Enter it now. The dash is fine.\n"
+        "WhatsApp → Linked devices → Link a device → Link with phone number.\n"
+        "Use the bot number with country code, like 234...",
         ephemeral=True,
     )
 

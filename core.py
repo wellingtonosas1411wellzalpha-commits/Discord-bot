@@ -192,10 +192,17 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.2"
+BOT_VERSION = "1.34.3"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.3",
+        "date": "2026-12-04",
+        "changes": [
+            "WhatsApp pair uses the Ubuntu identity so the phone can link the device",
+        ],
+    },
     {
         "version": "1.34.2",
         "date": "2026-12-03",

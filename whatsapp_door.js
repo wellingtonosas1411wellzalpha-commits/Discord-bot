@@ -73,7 +73,7 @@ async function openSocket() {
     auth: state,
     printQRInTerminal: false,
     logger: pino({ level: "silent" }),
-    browser: Browsers.macOS("Chrome"),
+    browser: ["Ubuntu", "Chrome", "20.0.04"],
     markOnlineOnConnect: false,
     syncFullHistory: false,
     connectTimeoutMs: 60000,
@@ -209,11 +209,10 @@ async function openSocket() {
     if (update.connection === "close") {
       const code = update.lastDisconnect?.error?.output?.statusCode
       out({ type: "closed", code })
+      if (pairing) return
       if (code === DisconnectReason.loggedOut) return
-      if (code === DisconnectReason.restartRequired || !pairing) {
-        await sleep(code === DisconnectReason.restartRequired ? 500 : 3000)
-        try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
-      }
+      await sleep(code === DisconnectReason.restartRequired ? 500 : 3000)
+      try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
     }
   })
   return sock
@@ -229,11 +228,12 @@ async function freshPairSocket() {
 }
 
 async function makeCode(phone) {
+  const number = String(phone || "").replace(/\D/g, "")
   const current = await freshPairSocket()
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 25000)
     const onUpdate = (update) => {
-      if (update.qr) {
+      if (update.qr || update.connection === "connecting") {
         clearTimeout(timer)
         current.ev.off("connection.update", onUpdate)
         resolve()
@@ -241,8 +241,9 @@ async function makeCode(phone) {
     }
     current.ev.on("connection.update", onUpdate)
   })
-  const raw = await current.requestPairingCode(phone)
-  setTimeout(() => { pairing = false }, 90000)
+  await sleep(800)
+  const raw = await current.requestPairingCode(number)
+  setTimeout(() => { pairing = false }, 120000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 
