@@ -192,10 +192,18 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.4"
+BOT_VERSION = "1.34.5"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.5",
+        "date": "2026-12-04",
+        "changes": [
+            "Pairing code is requested immediately",
+            "WhatsApp update also posts on Discord",
+        ],
+    },
     {
         "version": "1.34.4",
         "date": "2026-12-04",
@@ -4499,6 +4507,7 @@ async def on_ready():
         print(f"Failed to sync commands: {e}")
     await announce_restart_if_pending()
     await announce_update_if_new()
+    await announce_discord_update_if_pending()
 
 
 async def announce_update_if_new():
@@ -4541,9 +4550,29 @@ async def announce_restart_if_pending():
         print(f"Restart announce channel missing: {e}")
         return
     try:
-        await channel.send(f"✅ All updates applied. Xephon is at **v{BOT_VERSION}**.")
+        await channel.send(f"✅ All updates applied. Xephon is at **v{BOT_VERSION}**.\n{build_updateinfo_text()}")
     except Exception as e:
         print(f"Restart announce failed: {e}")
+
+async def announce_discord_update_if_pending():
+    if get_meta("discord_update_pending") != "1":
+        return
+    set_meta("discord_update_pending", "0")
+    text_out = build_updateinfo_text()
+    for guild in bot.guilds:
+        channel = discord.utils.get(guild.text_channels, name="update-info")
+        if channel is None:
+            channel = discord.utils.get(guild.text_channels, name="moderator-only")
+        if channel is None:
+            continue
+        try:
+            general = discord.utils.get(guild.text_channels, name="general")
+            tag = "@everyone"
+            if general:
+                tag += f" {general.mention}"
+            await channel.send(tag + "\n" + text_out, allowed_mentions=discord.AllowedMentions(everyone=True))
+        except Exception as e:
+            print(f"Discord update post failed in {guild.name}: {e}")
 
 def trigger_render_deploy():
     if not RENDER_DEPLOY_HOOK:
