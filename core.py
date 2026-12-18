@@ -192,10 +192,18 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.5"
+BOT_VERSION = "1.34.6"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.6",
+        "date": "2026-12-18",
+        "changes": [
+            "Pairing code fails fast instead of hanging",
+            "A failed command names itself instead of going silent",
+        ],
+    },
     {
         "version": "1.34.5",
         "date": "2026-12-04",
@@ -1603,7 +1611,7 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError):
         await ctx.reply("❌ I couldn't read one of those arguments.", mention_author=False)
         return
     log_error("command", f"{getattr(ctx.command, 'name', '?')}: {error}")
-    await ctx.reply("❌ That command failed. Try again.", mention_author=False)
+    await ctx.reply(f"❌ `.{getattr(ctx.command, 'name', 'command')}` failed: {error.__class__.__name__}", mention_author=False)
 
 afk_users = {}  # user_id -> reason
 kiragpt_sessions = {}  # user_id -> {"active": bool, "history": list}

@@ -235,8 +235,21 @@ async function freshPairSocket() {
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
   const current = await freshPairSocket()
-  await sleep(1500)
-  const raw = await current.requestPairingCode(number)
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, 2500)
+    const onUpdate = (update) => {
+      if (update.qr || update.connection === "connecting") {
+        clearTimeout(timer)
+        current.ev.off("connection.update", onUpdate)
+        resolve()
+      }
+    }
+    current.ev.on("connection.update", onUpdate)
+  })
+  const raw = await Promise.race([
+    current.requestPairingCode(number),
+    sleep(12000).then(() => { throw new Error("Pairing code took too long") }),
+  ])
   setTimeout(() => { pairing = false }, 180000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
