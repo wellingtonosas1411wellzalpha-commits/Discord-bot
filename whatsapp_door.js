@@ -234,22 +234,33 @@ async function freshPairSocket() {
 
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
+  if (!number || number.length < 10) throw new Error("Use the bot number with country code, like 234...")
   const current = await freshPairSocket()
-  await new Promise((resolve) => {
-    const timer = setTimeout(resolve, 2500)
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
     const onUpdate = (update) => {
-      if (update.qr || update.connection === "connecting") {
-        clearTimeout(timer)
-        current.ev.off("connection.update", onUpdate)
-        resolve()
-      }
+      if (!update.qr || current.authState?.creds?.registered) return
+      clearTimeout(timer)
+      current.ev.off("connection.update", onUpdate)
+      resolve()
     }
     current.ev.on("connection.update", onUpdate)
   })
-  const raw = await Promise.race([
-    current.requestPairingCode(number),
-    sleep(12000).then(() => { throw new Error("Pairing code took too long") }),
-  ])
+  let raw = ""
+  let lastError = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      raw = await Promise.race([
+        current.requestPairingCode(number),
+        sleep(15000).then(() => { throw new Error("Pairing code took too long") }),
+      ])
+      if (raw) break
+    } catch (e) {
+      lastError = e
+      await sleep(800)
+    }
+  }
+  if (!raw) throw lastError || new Error("WhatsApp did not return a code")
   setTimeout(() => { pairing = false }, 180000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
