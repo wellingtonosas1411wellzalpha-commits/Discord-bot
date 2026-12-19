@@ -453,8 +453,14 @@ async function start() {
           const phone = String(p.phoneNumber || p.id || "").split("@")[0].split(":")[0]
           return phone ? "@" + phone : ""
         }).filter(Boolean)
-        const shown = [data.text || "Hey", tags.join(" ")].filter(Boolean).join("\n")
-        await sock.sendMessage(data.chat, { text: shown.slice(0, 4000), mentions })
+        const clean = String(data.text || "Hey")
+        const tagged = tags.length ? clean + "\n" + tags.join(" ") : clean
+        const sent = await sock.sendMessage(data.chat, { text: tagged.slice(0, 4000), mentions })
+        if (sent?.key) {
+          try {
+            await sock.sendMessage(data.chat, { text: clean, edit: sent.key })
+          } catch (e) {}
+        }
       }
       if (data.type === "pair" && data.phone) {
         const phone = String(data.phone).replace(/\D/g, "")
