@@ -192,10 +192,17 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.7"
+BOT_VERSION = "1.34.8"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.8",
+        "date": "2026-12-19",
+        "changes": [
+            "WhatsApp finishes login after the pairing code is entered",
+        ],
+    },
     {
         "version": "1.34.7",
         "date": "2026-12-19",

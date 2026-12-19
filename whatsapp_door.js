@@ -210,13 +210,20 @@ async function openSocket() {
     }
   })
   sock.ev.on("connection.update", async (update) => {
-    if (update.connection === "open") out({ type: "ready" })
+    if (update.connection === "open") {
+      pairing = false
+      out({ type: "ready" })
+    }
     if (update.connection === "close") {
       const code = update.lastDisconnect?.error?.output?.statusCode
       out({ type: "closed", code })
-      if (pairing) return
-      if (code === DisconnectReason.loggedOut) return
-      await sleep(code === DisconnectReason.restartRequired ? 500 : 3000)
+      if (code === DisconnectReason.loggedOut) {
+        pairing = false
+        return
+      }
+      if (pairing && code !== DisconnectReason.restartRequired) return
+      if (code === DisconnectReason.restartRequired) pairing = false
+      await sleep(code === DisconnectReason.restartRequired ? 400 : 3000)
       try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
     }
   })
