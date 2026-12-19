@@ -447,8 +447,14 @@ async function start() {
       }
       if (data.type === "ptag" && data.chat && sock) {
         const meta = await sock.groupMetadata(data.chat)
-        const mentions = (meta.participants || []).map(p => p.id)
-        await sock.sendMessage(data.chat, { text: data.text || "Hey", mentions })
+        const people = meta.participants || []
+        const mentions = people.map(p => p.id).filter(Boolean)
+        const tags = people.map(p => {
+          const phone = String(p.phoneNumber || p.id || "").split("@")[0].split(":")[0]
+          return phone ? "@" + phone : ""
+        }).filter(Boolean)
+        const shown = [data.text || "Hey", tags.join(" ")].filter(Boolean).join("\n")
+        await sock.sendMessage(data.chat, { text: shown.slice(0, 4000), mentions })
       }
       if (data.type === "pair" && data.phone) {
         const phone = String(data.phone).replace(/\D/g, "")

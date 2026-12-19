@@ -192,10 +192,17 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.8"
+BOT_VERSION = "1.34.9"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.34.9",
+        "date": "2026-12-19",
+        "changes": [
+            "WhatsApp tag writes the @user tags on the message",
+        ],
+    },
     {
         "version": "1.34.8",
         "date": "2026-12-19",
