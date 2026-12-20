@@ -192,10 +192,18 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.34.9"
+BOT_VERSION = "1.35.0"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.35.0",
+        "date": "2026-12-20",
+        "changes": [
+            "Anyone can chat with XephonGPT without linking",
+            "Restart no longer sets Xephon offline",
+        ],
+    },
     {
         "version": "1.34.9",
         "date": "2026-12-19",

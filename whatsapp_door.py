@@ -372,10 +372,6 @@ def handle_text(text, phone, name, meta=None):
         words = {part.strip(".,!?").lower() for part in raw.split()}
         dm_gpt = (not (meta or {}).get("isGroup")) and get_meta("wa_gpt_on") == "on"
         if get_meta("wa_gpt_on") == "on" and (dm_gpt or words.intersection({"z", "x", "xephon"}) or (meta or {}).get("replyToBot")):
-            if not is_wa_owner(phone):
-                from core import remember_link
-                if not remember_link(ids):
-                    return LINK_REQUIRED
             mode = get_meta("wa_gpt_mode") or "normal"
             history = json.loads(get_meta("wa_gpt_history") or "[]")
             try:

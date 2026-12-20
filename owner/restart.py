@@ -14,11 +14,7 @@ async def restart(interaction: discord.Interaction):
         return
     global bot_restarting
     bot_restarting = True
-    try:
-        await bot.change_presence(status=discord.Status.offline)
-    except Exception as e:
-        print(f"Could not set offline presence: {e}")
-    await interaction.response.send_message("🔄 Xephon is going offline to apply the latest commit.")
+    await interaction.response.send_message("🔄 Xephon is applying the latest commit.")
 
 
 @bot.command(name="restart")
@@ -35,9 +31,5 @@ async def restart_prefix(ctx: commands.Context):
         return
     global bot_restarting
     bot_restarting = True
-    try:
-        await bot.change_presence(status=discord.Status.offline)
-    except Exception as e:
-        print(f"Could not set offline presence: {e}")
-    await ctx.reply("🔄 Xephon is going offline to apply the latest commit.")
+    await ctx.reply("🔄 Xephon is applying the latest commit.")
 
