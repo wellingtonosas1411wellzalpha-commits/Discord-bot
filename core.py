@@ -202,6 +202,7 @@ VERSION_HISTORY = [
         "changes": [
             "Pair waits for WhatsApp, then makes one code",
             "Purge deletes the bot replies and latest messages, max 50",
+            "Clear is removed. Use purge",
         ],
     },
     {
@@ -2752,6 +2753,7 @@ def build_menu_text():
 ┃ ➤ .give
 ┃ ➤ .take
 ┃ ➤ .delete
+┃ ➤ .purge <amount>
 ┃ ➤ .react
 ┃ ➤ .botban
 ┃ ➤ .botunban
