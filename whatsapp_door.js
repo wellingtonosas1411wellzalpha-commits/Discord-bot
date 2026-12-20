@@ -414,23 +414,26 @@ async function start() {
           try { await sock.sendMessage(data.chat, { text: "Couldn't turn that into a sticker." }) } catch (err) {}
         }
       }
-      if ((data.type === "purge" || data.type === "clear") && data.chat && sock) {
+      if (data.type === "purge" && data.chat && sock) {
         const count = Math.min(50, Math.max(1, Number(data.count) || 0))
         if (!count) {
-          out({ type: "error", error: "Set an amount, max 50", id: data.id || "" })
+          out({ type: "error", error: "Use .purge <amount>. Maximum is 50", id: data.id || "" })
         } else {
-          const source = data.type === "purge"
-            ? [...(sentByChat.get(data.chat) || []), ...(recentByChat.get(data.chat) || [])]
-            : (recentByChat.get(data.chat) || [])
-          const list = source.slice(-count)
-          for (const key of list) {
+          const seen = new Set()
+          const list = []
+          for (const key of [...(sentByChat.get(data.chat) || []), ...(recentByChat.get(data.chat) || [])]) {
+            if (!key?.id || seen.has(key.id)) continue
+            seen.add(key.id)
+            list.push(key)
+          }
+          const picked = list.slice(-count)
+          for (const key of picked) {
             try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
           }
-          if (data.type === "purge") {
-            sentByChat.set(data.chat, (sentByChat.get(data.chat) || []).slice(0, -list.length))
-          }
-          recentByChat.set(data.chat, (recentByChat.get(data.chat) || []).slice(0, -Math.min(list.length, (recentByChat.get(data.chat) || []).length)))
-          out({ type: "send", chat: data.chat, text: "Deleted " + list.length + " message(s)." })
+          const drop = new Set(picked.map(key => key.id))
+          sentByChat.set(data.chat, (sentByChat.get(data.chat) || []).filter(key => !drop.has(key.id)))
+          recentByChat.set(data.chat, (recentByChat.get(data.chat) || []).filter(key => !drop.has(key.id)))
+          out({ type: "send", chat: data.chat, text: "Deleted " + picked.length + " message(s)." })
         }
       }
       if (data.type === "save_auth" && data.files && sock) {

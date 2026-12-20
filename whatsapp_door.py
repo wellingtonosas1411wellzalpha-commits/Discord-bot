@@ -134,7 +134,6 @@ def menu_text():
 ┃ ➤ .afk [reason]
 ┃ ➤ .delete
 ┃ ➤ .purge <amount>
-┃ ➤ .clear <amount>
 ┃ ➤ .react <emoji>
 ┃ ➤ .poll question | option | option
 ┃ ➤ .tag <message>
@@ -837,8 +836,8 @@ def handle_text(text, phone, name, meta=None):
     if cmd in ("purge", "clear"):
         amount = int(args[0]) if args and args[0].isdigit() else 0
         if not amount:
-            return "Use ." + cmd + " <amount>. Maximum is 50."
-        return {"type": cmd, "chat": chat, "count": min(amount, 50)}
+            return "Use .purge <amount>. Maximum is 50."
+        return {"type": "purge", "chat": chat, "count": min(amount, 50)}
     if cmd == "update":
         set_meta("wa_update_chat", chat)
         set_meta("discord_update_pending", "1")

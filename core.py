@@ -201,7 +201,7 @@ VERSION_HISTORY = [
         "date": "2026-12-20",
         "changes": [
             "Pair waits for WhatsApp, then makes one code",
-            "Purge and clear need an amount, max 50",
+            "Purge deletes the bot replies and latest messages, max 50",
         ],
     },
     {
