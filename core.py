@@ -192,10 +192,17 @@ def health_payload():
         "last_errors": ERROR_LOG[-5:],
     }
 
-BOT_VERSION = "1.35.4"
+BOT_VERSION = "1.35.5"
 
 # Newest version first. Update this on every change.
 VERSION_HISTORY = [
+    {
+        "version": "1.35.5",
+        "date": "2026-12-20",
+        "changes": [
+            "Restored the pair flow from the version that linked",
+        ],
+    },
     {
         "version": "1.35.4",
         "date": "2026-12-20",

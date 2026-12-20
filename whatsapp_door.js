@@ -78,8 +78,8 @@ async function openSocket() {
     auth: state,
     printQRInTerminal: false,
     logger: pino({ level: "silent" }),
-    browser: Browsers.ubuntu("Chrome"),
-    markOnlineOnConnect: true,
+    browser: ["Ubuntu", "Chrome", "20.0.04"],
+    markOnlineOnConnect: false,
     syncFullHistory: false,
     connectTimeoutMs: 60000,
   })
@@ -210,21 +210,13 @@ async function openSocket() {
     }
   })
   sock.ev.on("connection.update", async (update) => {
-    if (update.connection === "open") {
-      pairing = false
-      out({ type: "ready" })
-      try { await sock.sendPresenceUpdate("available") } catch (e) {}
-    }
+    if (update.connection === "open") out({ type: "ready" })
     if (update.connection === "close") {
       const code = update.lastDisconnect?.error?.output?.statusCode
       out({ type: "closed", code })
-      if (code === DisconnectReason.loggedOut) {
-        pairing = false
-        return
-      }
-      if (pairing && code !== DisconnectReason.restartRequired) return
-      if (code === DisconnectReason.restartRequired) pairing = false
-      await sleep(code === DisconnectReason.restartRequired ? 400 : 2000)
+      if (pairing) return
+      if (code === DisconnectReason.loggedOut) return
+      await sleep(code === DisconnectReason.restartRequired ? 500 : 3000)
       try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
     }
   })
@@ -242,20 +234,21 @@ async function freshPairSocket() {
 
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
-  if (!number || number.length < 10) throw new Error("Use the bot number with country code, like 234...")
   const current = await freshPairSocket()
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 25000)
     const onUpdate = (update) => {
-      if (!update.qr || current.authState?.creds?.registered) return
-      clearTimeout(timer)
-      current.ev.off("connection.update", onUpdate)
-      resolve()
+      if (update.qr || update.connection === "connecting") {
+        clearTimeout(timer)
+        current.ev.off("connection.update", onUpdate)
+        resolve()
+      }
     }
     current.ev.on("connection.update", onUpdate)
   })
+  await sleep(800)
   const raw = await current.requestPairingCode(number)
-  if (!raw) throw new Error("WhatsApp did not return a code")
+  setTimeout(() => { pairing = false }, 120000)
   return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 
