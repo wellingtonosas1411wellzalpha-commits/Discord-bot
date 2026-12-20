@@ -78,7 +78,7 @@ async function openSocket() {
     auth: state,
     printQRInTerminal: false,
     logger: pino({ level: "silent" }),
-    browser: ["Ubuntu", "Chrome", "20.0.04"],
+    browser: Browsers.ubuntu("Chrome"),
     markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: 60000,
@@ -243,25 +243,20 @@ async function freshPairSocket() {
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
   if (!number || number.length < 10) throw new Error("Use the bot number with country code, like 234...")
-  let lastError = null
-  for (let round = 0; round < 2; round++) {
-    const current = await freshPairSocket()
-    try {
-      const raw = await Promise.race([
-        current.requestPairingCode(number),
-        sleep(22000).then(() => { throw new Error("Pairing code took too long") }),
-      ])
-      if (raw) {
-        setTimeout(() => { pairing = false }, 20000)
-        return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
-      }
-    } catch (e) {
-      lastError = e
-      pairing = false
-      await sleep(1000)
+  const current = await freshPairSocket()
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
+    const onUpdate = (update) => {
+      if (!update.qr || current.authState?.creds?.registered) return
+      clearTimeout(timer)
+      current.ev.off("connection.update", onUpdate)
+      resolve()
     }
-  }
-  throw lastError || new Error("WhatsApp did not return a code")
+    current.ev.on("connection.update", onUpdate)
+  })
+  const raw = await current.requestPairingCode(number)
+  if (!raw) throw new Error("WhatsApp did not return a code")
+  return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 
 async function start() {
