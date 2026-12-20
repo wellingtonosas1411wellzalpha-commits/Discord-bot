@@ -18,7 +18,7 @@ def send_line(proc, payload):
     except Exception as e:
         print(f"WhatsApp send failed: {e}")
 
-def request_pair(phone: str, timeout: int = 45):
+def request_pair(phone: str, timeout: int = 50):
     proc = PROC.get("proc")
     if proc is None or proc.poll() is not None:
         return None, LAST_ERROR["text"] or "WhatsApp door is not running. Deploy again, then retry .pair."
@@ -133,6 +133,8 @@ def menu_text():
 ┃ ➤ .sticker <prompt>
 ┃ ➤ .afk [reason]
 ┃ ➤ .delete
+┃ ➤ .purge <amount>
+┃ ➤ .clear <amount>
 ┃ ➤ .react <emoji>
 ┃ ➤ .poll question | option | option
 ┃ ➤ .tag <message>
@@ -832,10 +834,11 @@ def handle_text(text, phone, name, meta=None):
             return f"Antilink is {current}."
         set_meta(f"antilink:{chat}", state)
         return f"Antilink is {state}."
-    if cmd == "purge":
-        return {"type": "purge", "chat": chat}
-    if cmd == "clear":
-        return {"type": "clear", "chat": chat}
+    if cmd in ("purge", "clear"):
+        amount = int(args[0]) if args and args[0].isdigit() else 0
+        if not amount:
+            return "Use ." + cmd + " <amount>. Maximum is 50."
+        return {"type": cmd, "chat": chat, "count": min(amount, 50)}
     if cmd == "update":
         set_meta("wa_update_chat", chat)
         set_meta("discord_update_pending", "1")

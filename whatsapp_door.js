@@ -243,35 +243,24 @@ async function freshPairSocket() {
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
   if (!number || number.length < 10) throw new Error("Use the bot number with country code, like 234...")
-  let lastError = null
-  for (let round = 0; round < 2; round++) {
-    const current = await freshPairSocket()
-    try {
-      await new Promise((resolve) => {
-        const timer = setTimeout(resolve, 8000)
-        const onUpdate = (update) => {
-          if (!update.qr) return
-          clearTimeout(timer)
-          current.ev.off("connection.update", onUpdate)
-          resolve()
-        }
-        current.ev.on("connection.update", onUpdate)
-      })
-      const raw = await Promise.race([
-        current.requestPairingCode(number),
-        sleep(25000).then(() => { throw new Error("Pairing code took too long") }),
-      ])
-      if (raw) {
-        setTimeout(() => { pairing = false }, 20000)
-        return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
-      }
-    } catch (e) {
-      lastError = e
-      pairing = false
-      await sleep(1000)
+  const current = await freshPairSocket()
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 18000)
+    const onUpdate = (update) => {
+      if (!update.qr || current.authState?.creds?.registered) return
+      clearTimeout(timer)
+      current.ev.off("connection.update", onUpdate)
+      resolve()
     }
-  }
-  throw lastError || new Error("WhatsApp did not return a code")
+    current.ev.on("connection.update", onUpdate)
+  })
+  const raw = await Promise.race([
+    current.requestPairingCode(number),
+    sleep(20000).then(() => { throw new Error("Pairing code took too long") }),
+  ])
+  if (!raw) throw new Error("WhatsApp did not return a code")
+  setTimeout(() => { pairing = false }, 20000)
+  return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
 }
 
 async function start() {
@@ -425,19 +414,23 @@ async function start() {
           try { await sock.sendMessage(data.chat, { text: "Couldn't turn that into a sticker." }) } catch (err) {}
         }
       }
-      if (data.type === "purge" && data.chat && sock) {
-        const list = [
-          ...(recentByChat.get(data.chat) || []),
-          ...(sentByChat.get(data.chat) || []),
-        ]
-        for (const key of list) {
-          try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
-        }
-      }
-      if (data.type === "clear" && data.chat && sock) {
-        const list = recentByChat.get(data.chat) || []
-        for (const key of list) {
-          try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
+      if ((data.type === "purge" || data.type === "clear") && data.chat && sock) {
+        const count = Math.min(50, Math.max(1, Number(data.count) || 0))
+        if (!count) {
+          out({ type: "error", error: "Set an amount, max 50", id: data.id || "" })
+        } else {
+          const source = data.type === "purge"
+            ? [...(sentByChat.get(data.chat) || []), ...(recentByChat.get(data.chat) || [])]
+            : (recentByChat.get(data.chat) || [])
+          const list = source.slice(-count)
+          for (const key of list) {
+            try { await sock.sendMessage(data.chat, { delete: key }) } catch (e) {}
+          }
+          if (data.type === "purge") {
+            sentByChat.set(data.chat, (sentByChat.get(data.chat) || []).slice(0, -list.length))
+          }
+          recentByChat.set(data.chat, (recentByChat.get(data.chat) || []).slice(0, -Math.min(list.length, (recentByChat.get(data.chat) || []).length)))
+          out({ type: "send", chat: data.chat, text: "Deleted " + list.length + " message(s)." })
         }
       }
       if (data.type === "save_auth" && data.files && sock) {
