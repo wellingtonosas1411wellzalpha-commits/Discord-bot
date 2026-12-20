@@ -79,7 +79,7 @@ async function openSocket() {
     printQRInTerminal: false,
     logger: pino({ level: "silent" }),
     browser: ["Ubuntu", "Chrome", "20.0.04"],
-    markOnlineOnConnect: false,
+    markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: 60000,
   })
@@ -213,6 +213,7 @@ async function openSocket() {
     if (update.connection === "open") {
       pairing = false
       out({ type: "ready" })
+      try { await sock.sendPresenceUpdate("available") } catch (e) {}
     }
     if (update.connection === "close") {
       const code = update.lastDisconnect?.error?.output?.statusCode
@@ -223,7 +224,7 @@ async function openSocket() {
       }
       if (pairing && code !== DisconnectReason.restartRequired) return
       if (code === DisconnectReason.restartRequired) pairing = false
-      await sleep(code === DisconnectReason.restartRequired ? 400 : 3000)
+      await sleep(code === DisconnectReason.restartRequired ? 400 : 2000)
       try { await openSocket() } catch (e) { out({ type: "error", error: String(e) }) }
     }
   })
@@ -242,34 +243,35 @@ async function freshPairSocket() {
 async function makeCode(phone) {
   const number = String(phone || "").replace(/\D/g, "")
   if (!number || number.length < 10) throw new Error("Use the bot number with country code, like 234...")
-  const current = await freshPairSocket()
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("WhatsApp was not ready for a code")), 20000)
-    const onUpdate = (update) => {
-      if (!update.qr || current.authState?.creds?.registered) return
-      clearTimeout(timer)
-      current.ev.off("connection.update", onUpdate)
-      resolve()
-    }
-    current.ev.on("connection.update", onUpdate)
-  })
-  let raw = ""
   let lastError = null
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let round = 0; round < 2; round++) {
+    const current = await freshPairSocket()
     try {
-      raw = await Promise.race([
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 8000)
+        const onUpdate = (update) => {
+          if (!update.qr) return
+          clearTimeout(timer)
+          current.ev.off("connection.update", onUpdate)
+          resolve()
+        }
+        current.ev.on("connection.update", onUpdate)
+      })
+      const raw = await Promise.race([
         current.requestPairingCode(number),
-        sleep(15000).then(() => { throw new Error("Pairing code took too long") }),
+        sleep(25000).then(() => { throw new Error("Pairing code took too long") }),
       ])
-      if (raw) break
+      if (raw) {
+        setTimeout(() => { pairing = false }, 20000)
+        return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
+      }
     } catch (e) {
       lastError = e
-      await sleep(800)
+      pairing = false
+      await sleep(1000)
     }
   }
-  if (!raw) throw lastError || new Error("WhatsApp did not return a code")
-  setTimeout(() => { pairing = false }, 180000)
-  return String(raw).replace(/[^A-Za-z0-9]/g, "").toUpperCase()
+  throw lastError || new Error("WhatsApp did not return a code")
 }
 
 async function start() {
@@ -482,6 +484,10 @@ async function keepAlive() {
   while (true) {
     try {
       await start()
+      setInterval(async () => {
+        if (pairing || !sock) return
+        try { await sock.sendPresenceUpdate("available") } catch (e) {}
+      }, 45000)
       await new Promise(() => {})
     } catch (e) {
       out({ type: "error", error: "door restart: " + String(e && e.message || e) })
